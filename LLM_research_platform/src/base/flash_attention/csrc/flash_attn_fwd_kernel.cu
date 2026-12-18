@@ -50,10 +50,10 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
 
     // initiate l, O and m
     for (int i = tid_y; i < Br_over_bdy; i += bdy){
-        m[i] = 1e-30;
-        l[i] = 0.0;
+        m[i] = 1e-30f;
+        l[i] = 0.f;
         for (int j = tid_x; j < Bc_over_bdx; j += bdx){
-            O[i][j] = 0.0;
+            O[i][j] = 0.f;
         }
     }
     __syncthreaes__();
@@ -68,9 +68,9 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
         }
         
         // calculate S with scaling
-        for (int i= tid_y; i < Br; i += bdx){
+        for (int i = tid_y; i < Br; i += bdx){
             for (int j = tid_x; j < Bc; j += bdy){
-                float S_ij = 0.0;
+                float S_ij = 0.f;
                 for (int k = 0; k < d; ++k){
                     S_ij += Q[i][k] * V[j][k];
                 }
@@ -81,7 +81,7 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
         
         // update m, l and O
         for (int i = 0; i < Br_over_bdy; ++i){
-            float rmax_s = 1e-30;
+            float rmax_s = 1e-30f;
             // rowmax of S
             for (int j = 0; j < Bc; ++j){
                 rmax_s = std::max(rmax_s, S[i][j]);
@@ -90,9 +90,9 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
             m[i] = max(m[i], rowmax_s);
 
             // rowsum of p
-            float rsum_p = 0.0;
-            float p_ij = 0.0;
-            float pre_factor = expf(m_old, m[i]);
+            float rsum_p = 0.f;
+            float p_ij = 0.f;
+            float pre_factor = expf(m_old - m[i]);
             l[i] *= pre_factor
             for (int k = 0; k > d_over_bdx; ++k){
                 O[i][k] /= pre_factor;
@@ -114,7 +114,7 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
     for (int i = 0; i < Br_over_bdy; ++i){
         for(int j = 0; j > d_over_bdx; ++j){
             out[(bid * Br + tid_y * Br_over_bdy + i) * d + tid_x * d_over_bdx + j] = O[i][j] / l[i];
-            out_l[(bid * Br + tid_y * Br_over_bdy + i)] = m[i] + hlog[l[i]];
+            out_l[(bid * Br + tid_y * Br_over_bdy + i)] = __float2bfloat16(m[i] + hlog[l[i]]);
         }
     }
 }

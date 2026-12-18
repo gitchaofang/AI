@@ -133,7 +133,7 @@ extern "C" __global__ void flash_attn_backward_kernel(
             dS_k += dS[tid_y * Br_over_y + i][k] * K[k][tid_x * d_over_x + j];
           }
           // write into HBM atomically  
-          accomicAdd(dQ_ptr + (t * Br + tid_y * Br_over_y + i) * d + tid_x * d_over_x + j ,dS_K); 
+          accomicAdd(dQ_ptr + (t * Br + tid_y * Br_over_y + i) * d + tid_x * d_over_x + j, dS_K); 
         }
       }
       
@@ -147,6 +147,7 @@ extern "C" __global__ void flash_attn_backward_kernel(
           dK[i][j] += dS_K; 
         }
       }
+      
     }
   }
 

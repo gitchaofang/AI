@@ -103,7 +103,7 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
                 l[i] += P_ij;
                 // update O
                 for (int k = 0; k < d_over_bdx; ++k){
-                    O[i][k] += __bfloat162float(P_ij) * __bfloat162float(V[j][k]);
+                    O[i][k] += P_ij * V[j][k];
                 }
             }
         }

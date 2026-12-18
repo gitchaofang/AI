@@ -117,5 +117,4 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
             out_l[(bid * Br + tid_y * Br_over_bdy + i)] = m[i] + hlog[l[i]];
         }
     }
-
 }

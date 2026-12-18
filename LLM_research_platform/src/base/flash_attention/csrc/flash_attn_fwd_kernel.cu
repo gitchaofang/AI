@@ -1,23 +1,23 @@
 #include<cuda_bf16.h>
 #include<math>
 
-constexpr int d = 128
-constexpr int Br = 64
-constexpr int Bc = 64
-constexpr int block_dim_x = 64
-constexpr int block_dim_y = 64
-constexpr int d_over_bdx = d / block_didm_x
-constexpr int Br_over_bdy = Br / block_dim_y
+constexpr int d = 128;
+constexpr int Br = 64;
+constexpr int Bc = 64;
+constexpr int block_dim_x = 64;
+constexpr int block_dim_y = 64;
+constexpr int d_over_bdx = d / block_didm_x;
+constexpr int Br_over_bdy = Br / block_dim_y;
 
 using bf16 = __nv_bfloat16;
 
 extern "C" __global__ void flash_attn_forwardd_kernel(
-    bf16 *out
-    bf16 *out_l
-    const bf16 *Q
-    const bf16 *V
-    const bf16 *K
-    const float scaling
+    bf16 *out,
+    bf16 *out_l,
+    const bf16 *Q,
+    const bf16 *V,
+    const bf16 *K,
+    const float scaling,
     int Tc
 ){
     // x is row indesx, y is column index.

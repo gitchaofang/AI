@@ -147,32 +147,17 @@ extern "C" __global__ void flash_attn_backward_kernel(
           dK[i][j] += dS_K; 
         }
       }
-      
+    }
+
+    // Write dK and dV into HBM
+    for (int i = 0 ; i < Bc_over_x; ++i){
+      for (int j = 0; j < Br_over_y; ++j){
+        dV_ptr[(bid * Bc + tid_x * Bc_over_x + i) * d + tid_y * Br_over_y + j] = dV[i][j];
+        dK_ptr[(bid * Bc + tid_x * Bc_over_x + i) * d + tid_y * Br_over_y + j] = dL[i][j];
+      }
+      }
     }
   }
 
-  
-
-      
-     
-     
-       
-    
-
-         
 
      
-
-     
-    
-            
-
-       
-
-       
-  
-       
-
- 
- 
-

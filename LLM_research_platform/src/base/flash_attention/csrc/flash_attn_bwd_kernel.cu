@@ -55,14 +55,10 @@ extern "C" __global__ void flash_attn_backward_kernel(
         V[i][j] = V_ptr[(bid * Bc + i) * d + j];
       }
     }
-    // initialize L,D
-    for (int i = tid_y; i < Br; i += bdy){
-      D[i] = 0.0f;
-    }
-    __syncthreads__();
-
+    
     // dO, L, D
     for (int i = tid_y; i < Br; i += bdy){
+      D[i] = 0.0f;
       L[i] = L_ptr[bid * Br + i];
       float Di = 0.0f;
       for (int j = tid_x; j < d; j += bdx){
@@ -72,6 +68,8 @@ extern "C" __global__ void flash_attn_backward_kernel(
       // use atomicAdd because the summation is done in difference SMs
       atomicAdd(D + i, Di);
     }
+
+    __syncthreads__();
 
     // initiate dK and dV
     for (int i = 0; i < Bc_over_bdx; ++i){
@@ -88,16 +86,17 @@ extern "C" __global__ void flash_attn_backward_kernel(
   	    for(int j = tid_x; j < d; j += bdx){
  	        Q[i][j] = Q_ptr[(t * Br + i) * d + j];
         }
-        __syncthreads__();
       }
+      __syncthreads__();
+
       // calculate P
       for (int j = tid_x; j < Bc; ++bdx){
         for (int i = tid_y; i < Br: ++bdy){
           float S_ij = 0.0f;
           for (int l = 0; l < d; ++l):
             S_ij += Q[i][l] * K[j][l];
-            P[i][j] = expf(S_ij - L[i]);
           }
+          P[i][j] = expf(S_ij - L[i]);
       } 
       __syncthreads__(); 
         
@@ -107,8 +106,8 @@ extern "C" __global__ void flash_attn_backward_kernel(
           float P_dO = 0.0f; 
           for (int k = 0; k < Br; ++k){
 	          P_dO += P[k][tid_x * Bc_over_x + i]* dO[k][tid_y * d_over_y + j];
-            dV[i][j] += P_dO;
           }
+          dV[i][j] += P_dO;
         }
       }
       __synthreads__();  
@@ -117,7 +116,7 @@ extern "C" __global__ void flash_attn_backward_kernel(
       float *dS = P    
       for (int i = tid_y; i < Br; i += bdy){
         for (int j = tid_x; j < Bc; j += bdx){
-	        dO_V = 0.0f;
+	        float dO_V = 0.0f;
 	        for (int k = 0; k < d; ++d){
             dO_V += dO[i][k] * V[j][k]; 
           }  

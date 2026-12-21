@@ -1,5 +1,6 @@
 #include<cuda_bf16.h>
 #include<math>
+#include<torch/extension.h>
 
 constexpr int d = 128;
 constexpr int Br = 64;
@@ -12,11 +13,11 @@ constexpr int Br_over_bdy = Br / block_dim_y;
 using bf16 = __nv_bfloat16;
 
 extern "C" __global__ void flash_attn_forwardd_kernel(
-    bf16 *out,
-    bf16 *out_l,
-    const bf16 *Q,
-    const bf16 *V,
-    const bf16 *K,
+    bf16* out,
+    bf16* out_l,
+    const bf16* Q,
+    const bf16* V,
+    const bf16* K,
     const float scaling,
     int Tc
 ){
@@ -117,4 +118,51 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
             out_l[(bid * Br + tid_y * Br_over_bdy + i)] = __float2bfloat16(m[i] + hlog[l[i]]);
         }
     }
+}
+
+
+void launch_flash_attn_forward_kernel(
+    torch::Tensor q,
+    torch::Tensor k,
+    torch::Tensor v,
+    torch::Tensor o,
+    torch::Tensor lse,
+    int B,
+    int H,
+    int N,
+    int D,
+    bool causal,
+    int Br,
+    int Bc
+) {
+    // 1. Configure CUDA grid.
+    dim3 grid(
+        B,
+        H,
+        (N + Br - 1) / Br
+    );
+
+    // 2. Configure threads per block.
+    // Illustrative configuration only.
+    dim3 block(32,16);
+
+    // 3. Get CUDA pointers.
+    const bf16 *Q = reinterpret_cast<const b16*>(q.data_ptr<at::BFloat16>());
+    const bf16* K = reinterpret_cast<const b16*>(k.data_ptr<at::BFloat16>());
+    const bf16* V = reinterpret_cast<const b16*>(v.data_ptr<at::BFloat16>());
+
+    bf16* O = reinterpret_cast<const b16*>(o.data_ptr<at::BFloat16>());
+    float* LSE = reinterpret_cast<const float*>(v.data_ptr<float>());
+
+    // 4. Get PyTorch's current CUDA stream.
+    cudaStream_t stream =
+        at::cuda::getCurrentCUDAStream();
+
+    // 5. Launch CUDA kernel.
+    flash_attn_forward_kernel<<<grid, block, 0, stream>>>(
+        Q, K, V, O, LSE,
+        B, H, N, D, causal);
+
+    // 6. Check launch errors.
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
 }

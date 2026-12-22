@@ -129,7 +129,8 @@ void launch_flash_attn_forward_kernel(
     torch::Tensor lse,
     int B,
     int H,
-    int N,
+    int N_q,
+    int N_kv
     int D,
     bool causal,
     int Br,
@@ -139,8 +140,9 @@ void launch_flash_attn_forward_kernel(
     dim3 grid(
         B,
         H,
-        (N + Br - 1) / Br
+        (N_q + Br - 1) / Br
     );
+    int Tc = N_kv / Bc;
 
     // 2. Configure threads per block.
     // Illustrative configuration only.
@@ -160,9 +162,16 @@ void launch_flash_attn_forward_kernel(
 
     // 5. Launch CUDA kernel.
     flash_attn_forward_kernel<<<grid, block, 0, stream>>>(
-        Q, K, V, O, LSE,
-        B, H, N, D, causal);
+        O, LSE, Q, V, K, scaling, Tc);
 
     // 6. Check launch errors.
     C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
+
+    bf16* out,
+    bf16* out_l,
+    const bf16* Q,
+    const bf16* V,
+    const bf16* K,
+    const float scaling,
+    int Tc

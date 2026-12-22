@@ -1,6 +1,8 @@
-#include<cuda_bf16.h>
-#include<math>
-#include<torch/extension.h>
+#include <cuda_bf16.h>
+#include <math>
+#include <torch/extension.h>
+#include <ATen/cuda/CUDAContext.h>
+#include <c10/cuda/CUDAException.h>
 
 constexpr int d = 128;
 constexpr int Br = 32;
@@ -22,7 +24,7 @@ extern "C" __global__ void flash_attn_backward_kernel(
   float* dQ_ptr,
   float* dK_ptr,
   float* dV_ptr,
-  int Tc
+  int Tr
 ){
     // x is column index, y is column index
     // initiate shared memory and register:
@@ -161,4 +163,65 @@ extern "C" __global__ void flash_attn_backward_kernel(
   }
 
 
-     
+
+void launch_flash_attn_backward_kernel(
+    torch::Tensor q,
+    torch::Tensor k,
+    torch::Tensor v,
+    torch::Tensor o,
+    torch::Tensor lse,
+    torch::Tensor grad_o,
+    torch::Tensor grad_q,                  
+    torch::Tensor grad_k,
+    torch::Tensor grad_v,
+    int B,
+    int H,
+    int N,
+    int D,
+    bool causal,
+    int Br,
+    int Bc
+) {
+    cudaStream_t stream =
+        at::cuda::getCurrentCUDAStream();   
+
+    dim3 grid(
+        (N + Bc - 1) / Bc,
+        H,
+        B
+    );
+
+    dim3 block(32,16);
+
+    const bf16 *Q = reinterpret_cast<const b16*>(q.data_ptr<at::BFloat16>());
+    const bf16 *K = reinterpret_cast<const b16*>(k.data_ptr<at::BFloat16>());
+    const bf16 *V = reinterpret_cast<const b16*>(v.data_ptr<at::BFloat16>());
+    const bf16 *O = reinterpret_cast<const b16*>(o.data_ptr<at::BFloat16>());
+    const bf16 *lse = reinterpret_cast<const b16*>(lse.data_ptr<at::BFloat16>());
+    const bf16 *dO = reinterpret_cast<const b16*>(grad_o.data_ptr<at::BFloat16>());
+    const bf16 *dQ = reinterpret_cast<const b16*>(grad_q.data_ptr<at::BFloat16>());
+    const bf16 *dK = reinterpret_cast<const b16*>(grad_q.data_ptr<at::BFloat16>());
+    const bf16 *dV = reinterpret_cast<const b16*>(grad_v.data_ptr<at::BFloat16>());
+
+    flash_attn_backward_kernel<scalar_t>
+        <<<grid, block, 0, stream>>>(
+            Q, K, V,
+            O, dO, dQ, lse,
+            dQ, dK, dV,
+            Tr
+        );
+
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+}
+
+
+  const bf16 *Q_ptr,
+  const bf16 *K_ptr,
+  const bf16 *V_ptr,
+  const bf16 *O_ptr,
+  const bf16 *dO_ptr,
+  const float *L_ptr,
+  float* dQ_ptr,
+  float* dK_ptr,
+  float* dV_ptr,
+  int Tr

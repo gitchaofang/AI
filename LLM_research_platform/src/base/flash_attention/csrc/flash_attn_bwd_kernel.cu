@@ -209,7 +209,7 @@ void launch_flash_attn_backward_kernel(
     flash_attn_backward_kernel<scalar_t>
         <<<grid, block, 0, stream>>>(
             Q, K, V,
-            O, dO, dQ, lse,
+            O, dO, lse,
             dQ, dK, dV,
             Tr
         );

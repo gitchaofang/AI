@@ -158,11 +158,8 @@ extern "C" __global__ void flash_attn_backward_kernel(
         dV_ptr[(bid * Bc + tid_x * Bc_over_x + i) * d + tid_y * Br_over_y + j] = dV[i][j];
         dK_ptr[(bid * Bc + tid_x * Bc_over_x + i) * d + tid_y * Br_over_y + j] = dL[i][j];
       }
-      }
     }
   }
-
-
 
 void launch_backward_cuda(
     torch::Tensor q,

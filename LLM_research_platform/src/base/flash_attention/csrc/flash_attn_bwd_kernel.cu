@@ -194,7 +194,7 @@ void launch_flash_attn_backward_kernel(
 
     dim3 block(32,16);
 
-    int Tr = Nr / Br
+    int Tr = Nr / Br;
 
     const bf16 *Q = reinterpret_cast<const b16*>(q.data_ptr<at::BFloat16>());
     const bf16 *K = reinterpret_cast<const b16*>(k.data_ptr<at::BFloat16>());

@@ -3,14 +3,7 @@
 #include <torch/extension.h>
 #include <ATen/cuda/CUDAContext.h>
 #include <c10/cuda/CUDAException.h>
-
-constexpr int d = 128;
-constexpr int Br = 32;
-constexpr int Bc = 32;
-constexpr int block_dim_x = 32;
-constexpr int block_dim_y = 8;
-constexpr int d_over_bdx = d / block_didm_x;
-constexpr int Br_over_bdy = Br / block_dim_y;
+#include"flash_attn.h"
 
 using bf16 = __nv_bfloat16;
 
@@ -167,18 +160,14 @@ void launch_backward_cuda(
     const torch::Tensor& v,
     const torch::Tensor& o,
     const torch::Tensor& lse,
-    torch::Tensor grad_o,
-    torch::Tensor grad_q,                  
-    torch::Tensor grad_k,
-    torch::Tensor grad_v,
+    torch::Tensor dO,
+    torch::Tensor dQ,                  
+    torch::Tensor dK,
+    torch::Tensor dV,
     int B,
     int H,
     int Nr,
-    int Nc,
-    int D,
-    bool causal,
-    int Br,
-    int Bc
+    int Nc
 ) {
     cudaStream_t stream =
         at::cuda::getCurrentCUDAStream();   

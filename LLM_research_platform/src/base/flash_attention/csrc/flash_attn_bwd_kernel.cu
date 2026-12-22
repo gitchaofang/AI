@@ -162,11 +162,11 @@ extern "C" __global__ void flash_attn_backward_kernel(
   }
 
 void launch_backward_cuda(
-    torch::Tensor q,
-    torch::Tensor k,
-    torch::Tensor v,
-    torch::Tensor o,
-    torch::Tensor lse,
+    const torch::Tensor& q,
+    const torch::Tensor& k,
+    const torch::Tensor& v,
+    const torch::Tensor& o,
+    const torch::Tensor& lse,
     torch::Tensor grad_o,
     torch::Tensor grad_q,                  
     torch::Tensor grad_k,

@@ -122,9 +122,9 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
 
 
 void launch_forward_cuda(
-    torch::Tensor q,
-    torch::Tensor k,
-    torch::Tensor v,
+    const torch::Tensor& q,
+    const torch::Tensor& k,
+    const torch::Tensor& v,
     torch::Tensor o,
     torch::Tensor lse,
     int B,

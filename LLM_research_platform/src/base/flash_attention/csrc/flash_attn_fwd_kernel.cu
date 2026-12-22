@@ -121,7 +121,7 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
 }
 
 
-void launch_flash_attn_forward_kernel(
+void launch_forward_cuda(
     torch::Tensor q,
     torch::Tensor k,
     torch::Tensor v,
@@ -167,11 +167,3 @@ void launch_flash_attn_forward_kernel(
     // 6. Check launch errors.
     C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
-
-    bf16* out,
-    bf16* out_l,
-    const bf16* Q,
-    const bf16* V,
-    const bf16* K,
-    const float scaling,
-    int Tc

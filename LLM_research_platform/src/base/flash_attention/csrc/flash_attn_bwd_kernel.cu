@@ -164,7 +164,7 @@ extern "C" __global__ void flash_attn_backward_kernel(
 
 
 
-void launch_flash_attn_backward_kernel(
+void launch_backward_cuda(
     torch::Tensor q,
     torch::Tensor k,
     torch::Tensor v,
@@ -216,15 +216,3 @@ void launch_flash_attn_backward_kernel(
 
     C10_CUDA_KERNEL_LAUNCH_CHECK();
 }
-
-
-  const bf16 *Q_ptr,
-  const bf16 *K_ptr,
-  const bf16 *V_ptr,
-  const bf16 *O_ptr,
-  const bf16 *dO_ptr,
-  const float *L_ptr,
-  float* dQ_ptr,
-  float* dK_ptr,
-  float* dV_ptr,
-  int Tr

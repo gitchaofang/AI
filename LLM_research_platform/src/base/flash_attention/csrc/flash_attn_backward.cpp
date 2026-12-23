@@ -10,7 +10,6 @@ std::vector<torch::Tensor> flash_attn_backward(
     torch::Tensor out,
     torch::Tensor lse,
     torch::Tensor grad_out,
-    bool causal
 ) {
     TORCH_CHECK(q.is_cuda(), "Q must be CUDA");
     TORCH_CHECK(k.is_cuda(), "K must be CUDA");
@@ -39,9 +38,9 @@ std::vector<torch::Tensor> flash_attn_backward(
 
     c10::cuda::CUDAGuard device_guard(q.device());
 
-    auto dq = torch::empty_like(q);
-    auto dk = torch::empty_like(k);
-    auto dv = torch::empty_like(v);
+    torch::Tensor dq = torch::empty_like(q);
+    torch::Tensor dk = torch::empty_like(k);
+    torch::Tensor dv = torch::empty_like(v);
 
     launch_backward_cuda(
         q, k, v,

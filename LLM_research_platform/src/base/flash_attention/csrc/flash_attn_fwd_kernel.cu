@@ -89,7 +89,7 @@ extern "C" __global__ void flash_attn_forward_kernel(
             float P_ij = 0.f;
             float pre_factor = expf(m_old - m[i]);
             l[i] *= pre_factor;
-            for (int k = 0; k > d_over_bdx; ++k){
+            for (int k = 0; k < d_over_bdx; ++k){
                 O[i][k] /= pre_factor;
             }
             for (int j = 0; j < Bc; ++j){
@@ -107,9 +107,9 @@ extern "C" __global__ void flash_attn_forward_kernel(
 
     // write O and l into HBM
     for (int i = 0; i < Br_over_bdy; ++i){
-        for(int j = 0; j > d_over_bdx; ++j){
+        out_l[(bid * Br + tid_y * Br_over_bdy + i)] = __float2bfloat16(m[i] + logf[l[i]]);
+        for(int j = 0; j < d_over_bdx; ++j){
             out[(bid * Br + tid_y * Br_over_bdy + i) * d + tid_x * d_over_bdx + j] = O[i][j] / l[i];
-            out_l[(bid * Br + tid_y * Br_over_bdy + i)] = __float2bfloat16(m[i] + logf[l[i]]);
         }
     }
 }

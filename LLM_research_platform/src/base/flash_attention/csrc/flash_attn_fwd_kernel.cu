@@ -143,8 +143,7 @@ void launch_forward_cuda(
     bf16* LSE = reinterpret_cast<const float*>(v.data_ptr<at::BFloat16>());
 
     // 4. Get PyTorch's current CUDA stream.
-    cudaStream_t stream =
-        at::cuda::getCurrentCUDAStream();
+    cudaStream_t stream = at::cuda::getCurrentCUDAStream();
 
     float scaling = sqrtf(D);
     // 5. Launch CUDA kernel.

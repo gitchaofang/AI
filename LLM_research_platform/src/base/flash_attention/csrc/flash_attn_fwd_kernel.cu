@@ -140,7 +140,7 @@ void launch_forward_cuda(
     const bf16* V = reinterpret_cast<const b16*>(v.data_ptr<at::BFloat16>());
 
     bf16* O = reinterpret_cast<const b16*>(o.data_ptr<at::BFloat16>());
-    bf16* LSE = reinterpret_cast<const float*>(v.data_ptr<float>());
+    bf16* LSE = reinterpret_cast<const float*>(v.data_ptr<at::BFloat16>());
 
     // 4. Get PyTorch's current CUDA stream.
     cudaStream_t stream =

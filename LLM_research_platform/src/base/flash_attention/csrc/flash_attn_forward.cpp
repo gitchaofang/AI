@@ -13,6 +13,8 @@ std::vector<torch::Tensor> flash_attn_forward(
     TORCH_CHECK(v.is_cuda(), "V must be CUDA");
 
     TORCH_CHECK(q.dim() == 4, "Q must have shape [B,H,N,D]");
+    TORCH_CHECK(k.dim() == 4 , "K must have shape [B,H,N,D]");
+    TORCH_CHECK(v.dim() == 4 , "V must have shape [B,H,N,D]");
     
     TORCH_CHECK(q.is_contiguous(), "Q must be contiguous");
     TORCH_CHECK(k.is_contiguous(), "K must be contiguous");
@@ -29,10 +31,8 @@ std::vector<torch::Tensor> flash_attn_forward(
     TORCH_CHECK(D == q.size(3), "Head dimension mismatch");
 
     TORCH_CHECK(
-        q.scalar_type() == torch::kFloat ||
-        q.scalar_type() == torch::kHalf ||
-        q.scalar_type() == torch::kBFloat16,
-        "Supported dtypes: FP32, FP16, BF16"
+        q.scalar_type() == torch::kBFloat16 ,
+        "Input dtypes: BF16"
     );
 
 

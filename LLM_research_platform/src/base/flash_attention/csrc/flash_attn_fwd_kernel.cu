@@ -55,10 +55,10 @@ extern "C" __global__ void flash_attn_forward_kernel(
 
     for (int t = 0; t < Tc; ++t){
         // load K, V
-        for (int i = tid_y; i < Br; i += bdy){
+        for (int i = tid_y; i < Bc; i += bdy){
             for (int j = tid_x; j < d; j += bdx){
-                V[i][j] = V_ptr[(t * Br + i) * d + j];
-                K[i][j] = K_ptr[(t * Br + i) * d + j];
+                V[i][j] = V_ptr[(t * Bc + i) * d + j];
+                K[i][j] = K_ptr[(t * Bc + i) * d + j];
             }
         }
         

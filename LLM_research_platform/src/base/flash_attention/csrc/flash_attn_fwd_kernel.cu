@@ -5,12 +5,12 @@
 
 using bf16 = __nv_bfloat16;
 
-extern "C" __global__ void flash_attn_forwardd_kernel(
+extern "C" __global__ void flash_attn_forward_kernel(
     bf16* out,
     bf16* out_l,
-    const bf16* Q,
-    const bf16* V,
-    const bf16* K,
+    const bf16* Q_ptr,
+    const bf16* V_ptr,
+    const bf16* K_ptr,
     const float scaling,
     int Tc
 ){
@@ -38,7 +38,7 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
 
     // Load Q
     for (int i = tid_y; i < Br; i += bdy){
-        for (int j = tid_x; j < d; j += bdx){
+        for (int j = tid_x; j < D; j += bdx){
             Q[i][j] = Q_ptr[(bid * Br + i) * d + j];
         }
     }
@@ -51,7 +51,7 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
             O[i][j] = 0.f;
         }
     }
-    __syncthreaes__();
+    __syncthreads__();
 
     for (int t = 0; t < Tc; ++t){
         // load K, V
@@ -81,14 +81,14 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
             for (int j = 0; j < Bc; ++j){
                 rmax_s = std::max(rmax_s, S[i][j]);
             }
-            m_old = m[i];
+            float m_old = m[i];
             m[i] = max(m[i], rowmax_s);
 
             // rowsum of p
             float rsum_p = 0.f;
-            float p_ij = 0.f;
+            float P_ij = 0.f;
             float pre_factor = expf(m_old - m[i]);
-            l[i] *= pre_factor
+            l[i] *= pre_factor;
             for (int k = 0; k > d_over_bdx; ++k){
                 O[i][k] /= pre_factor;
             }
@@ -109,7 +109,7 @@ extern "C" __global__ void flash_attn_forwardd_kernel(
     for (int i = 0; i < Br_over_bdy; ++i){
         for(int j = 0; j > d_over_bdx; ++j){
             out[(bid * Br + tid_y * Br_over_bdy + i) * d + tid_x * d_over_bdx + j] = O[i][j] / l[i];
-            out_l[(bid * Br + tid_y * Br_over_bdy + i)] = __float2bfloat16(m[i] + hlog[l[i]]);
+            out_l[(bid * Br + tid_y * Br_over_bdy + i)] = __float2bfloat16(m[i] + logf[l[i]]);
         }
     }
 }
@@ -135,12 +135,12 @@ void launch_forward_cuda(
     dim3 block(BLOCK_DIM_X, BLOCK_DIM_Y);
 
     // 3. Get CUDA pointers.
-    const bf16* Q = reinterpret_cast<const b16*>(q.data_ptr<at::BFloat16>());
-    const bf16* K = reinterpret_cast<const b16*>(k.data_ptr<at::BFloat16>());
-    const bf16* V = reinterpret_cast<const b16*>(v.data_ptr<at::BFloat16>());
+    const bf16* Q = reinterpret_cast<const bf16*>(q.data_ptr<at::BFloat16>());
+    const bf16* K = reinterpret_cast<const bf16*>(k.data_ptr<at::BFloat16>());
+    const bf16* V = reinterpret_cast<const bf16*>(v.data_ptr<at::BFloat16>());
 
-    bf16* O = reinterpret_cast<const b16*>(o.data_ptr<at::BFloat16>());
-    bf16* LSE = reinterpret_cast<const float*>(v.data_ptr<at::BFloat16>());
+    bf16* O = reinterpret_cast<const bf16*>(o.data_ptr<at::BFloat16>());
+    bf16* LSE = reinterpret_cast<const bf16*>(v.data_ptr<at::BFloat16>());
 
     // 4. Get PyTorch's current CUDA stream.
     cudaStream_t stream = at::cuda::getCurrentCUDAStream();

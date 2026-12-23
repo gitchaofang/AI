@@ -26,7 +26,7 @@ std::vector<torch::Tensor> flash_attn_forward(
     TORCH_CHECK(q.device() == k.device() &&
                 q.device() == v.device(),
                 "Q, K, V must be on the same device");
-    TORCH_CHECK(D > == q.size(3), "Head dimension mismatch");
+    TORCH_CHECK(D == q.size(3), "Head dimension mismatch");
 
     TORCH_CHECK(
         q.scalar_type() == torch::kFloat ||

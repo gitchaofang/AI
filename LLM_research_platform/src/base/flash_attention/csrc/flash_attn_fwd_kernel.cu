@@ -128,11 +128,11 @@ void launch_forward_cuda(
 ) {
     // 1. Configure CUDA grid.
     dim3 grid(B, H, (N_q + Br - 1) / Br);
-    int Tc = ( N_kv + Bc - 1 ) / Bc;
+    int Tc = (N_kv + Bc - 1) / Bc;
 
     // 2. Configure threads per block.
     // Illustrative configuration only.
-    dim3 block(BLOCK_DIM_X,BLOCK_DIM_Y);
+    dim3 block(BLOCK_DIM_X, BLOCK_DIM_Y);
 
     // 3. Get CUDA pointers.
     const bf16* Q = reinterpret_cast<const b16*>(q.data_ptr<at::BFloat16>());

@@ -5,7 +5,7 @@
 
 std::vector<torch::Tensor> flash_attn_forward(
     const torch::Tensor& q,
-    cosnt torch::Tensor& k,
+    const torch::Tensor& k,
     const torch::Tensor& v,
 ) {
     TORCH_CHECK(q.is_cuda(), "Q must be CUDA");

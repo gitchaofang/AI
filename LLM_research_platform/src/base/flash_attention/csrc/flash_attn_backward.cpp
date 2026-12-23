@@ -4,12 +4,12 @@
 #include <ATen/cuda/CUDAGuard.h>
 
 std::vector<torch::Tensor> flash_attn_backward(
-    torch::Tensor q,
-    torch::Tensor k,
-    torch::Tensor v,
-    torch::Tensor out,
-    torch::Tensor lse,
-    torch::Tensor grad_out,
+    const torch::Tensor& q,
+    const torch::Tensor& k,
+    const torch::Tensor& v,
+    const torch::Tensor& out,
+    const torch::Tensor& lse,
+    const torch::Tensor& grad_out,
 ) {
     TORCH_CHECK(q.is_cuda(), "Q must be CUDA");
     TORCH_CHECK(k.is_cuda(), "K must be CUDA");
@@ -42,13 +42,16 @@ std::vector<torch::Tensor> flash_attn_backward(
     torch::Tensor dk = torch::empty_like(k);
     torch::Tensor dv = torch::empty_like(v);
 
+    const int B = q.size(0);
+    const int H = q.size(1);
+    const int N_q = q.size(2);
+    const int N_kv = k.size(2);
+
     launch_backward_cuda(
-        q, k, v,
-        out, lse, grad_out,
-        dq, dk, dv,
-        causal
+        q, k, v, out, lse, 
+        grad_out, dq, dk, dv,
+        B, H, Nq, Nkv
     );
 
     return {dq, dk, dv};
 }
-

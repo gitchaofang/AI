@@ -47,7 +47,7 @@ extern "C" __global__ void flash_attn_forward_kernel(
     for (int i = tid_y; i < Br_over_bdy; i += bdy){
         m[i] = 1e-30f;
         l[i] = 0.f;
-        for (int j = tid_x; j < Bc_over_bdx; j += bdx){
+        for (int j = tid_x; j < d_over_bdx; j += bdx){
             O[i][j] = 0.f;
         }
     }
@@ -67,7 +67,7 @@ extern "C" __global__ void flash_attn_forward_kernel(
             for (int j = tid_x; j < Bc; j += bdy){
                 float S_ij = 0.f;
                 for (int k = 0; k < d; ++k){
-                    S_ij += Q[i][k] * V[j][k];
+                    S_ij += Q[i][k] * K[j][k];
                 }
                 S[i][j] = scaling * S_ij; 
             }
@@ -145,7 +145,7 @@ void launch_forward_cuda(
     // 4. Get PyTorch's current CUDA stream.
     cudaStream_t stream = at::cuda::getCurrentCUDAStream();
 
-    float scaling = sqrtf(D);
+    float scaling = 1.0f / sqrtf(static_cast<float>(D));
     // 5. Launch CUDA kernel.
     flash_attn_forward_kernel<<<grid, block, 0, stream>>>(
         O, LSE, Q, V, K, scaling, Tc);

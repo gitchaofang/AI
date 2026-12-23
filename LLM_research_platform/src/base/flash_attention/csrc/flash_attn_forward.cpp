@@ -43,11 +43,10 @@ std::vector<torch::Tensor> flash_attn_forward(
 
     c10::cuda::CUDAGuard device_guard(q.device());
 
-    torch::Tensor out = torch::empty_like(q);
+    torch::Tensor out = torch::empty({B,H,N_q},);
 
     torch::Tensor lse = torch::empty(
         {B, H, N_q},
-        q.options()
     );
 
     launch_forward_cuda(

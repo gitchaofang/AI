@@ -13,7 +13,7 @@ inline constexpr int BLOCK_DIM_Y = 16;
 std::vector<torch::Tensor> flash_attn_forward(
     const torch::Tensor& q,
     const torch::Tensor& k,
-    const torch::Tensor& v,
+    const torch::Tensor& v
 );
 
 // Backward host function
@@ -23,7 +23,7 @@ std::vector<torch::Tensor> flash_attn_backward(
     const torch::Tensor& v,
     torch::Tensor out,
     torch::Tensor lse,
-    torch::Tensor grad_out,
+    torch::Tensor grad_out
 );
 
 // Forward CUDA launcher

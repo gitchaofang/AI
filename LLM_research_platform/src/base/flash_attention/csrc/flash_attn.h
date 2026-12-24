@@ -4,8 +4,8 @@
 #include <vector>
 
 inline constexpr int D = 128;
-inline constexpr int Br = 64;
-inline constexpr int Bc = 64;
+inline constexpr int Br = 32;
+inline constexpr int Bc = 32;
 inline constexpr int BLOCK_DIM_X = 32;
 inline constexpr int BLOCK_DIM_Y = 16;
 

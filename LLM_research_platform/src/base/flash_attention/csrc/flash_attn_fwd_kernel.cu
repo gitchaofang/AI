@@ -1,11 +1,14 @@
-#include<cuda_bf16.h>
-#include<math>
-#include<torch/extension.h>
-#include"flash_attn.h"
+#include <ATen/cuda/CUDAContext.h>
+#include <cuda_bf16.h>
+#include <cmath>
+#include <limits>
+#include <torch/extension.h>
+
+#include "flash_attn.h"
 
 using bf16 = __nv_bfloat16;
 
-extern "C" __global__ void flash_attn_forward_kernel(
+__global__ void flash_attn_forward_kernel(
     bf16* out,
     bf16* out_l,
     const bf16* Q_ptr,
@@ -14,21 +17,19 @@ extern "C" __global__ void flash_attn_forward_kernel(
     const float scaling,
     int B,
     int H,
-    int N_q
+    int N_q,
     int Tc
 ){
     // x is row indesx, y is column index.
     //initiate shared memory and register:
     int tid_x = threadIdx.x;
     int tid_y = threadIdx.y;
-    int bdx = blockDim.x;
-    int bdy = blockDim.y;
     int bid_x = blockIdx.x;  // B
-    int bid_y = blockId.y;   // H  
-    int bid = blockIdx.z;    // N
-    int Br_over_bdy = Br / bdy;
-    int d_over_bdx = D / bdx;
-    int Bc_over_bdx = Bc / bdx;
+    int bid_y = blockIdx.y;   // H  
+    int bid_z = blockIdx.z;    // N
+    int Br_over_bdy = Br / BLOCK_DIM_Y;
+    int d_over_bdx = D / BLOCK_DIM_X;
+    int Bc_over_bdx = Bc / BLOCK_DIM_X;
     
     // shared memory
     __shared__ bf16 Q[Br][D];
@@ -41,80 +42,82 @@ extern "C" __global__ void flash_attn_forward_kernel(
     float l[Br_over_bdy];
     float O[Br_over_bdy][d_over_bdx];
 
+    // offsets for loading 
+    int head = bid_x * H + bid_y;
+    int q0 = bid_z * Br;
+    int r0 = tid_y * Br_over_bdy;
+    int c0 = tid_x * tid_x * Bc_over_bdx;
+
     // Load Q
     for (int i = tid_y; i < Br; i += bdy){
         for (int j = tid_x; j < D; j += bdx){
-            Q[i][j] = Q_ptr[(bid * Br + i) * D + j];
+            Q[i][j] = Q_ptr[(head * H_q + q0 + i) * D + j];
         }
     }
 
     // initiate l, O and m
-    for (int i = tid_y; i < Br_over_bdy; i += bdy){
-        m[i] = 1e-30f;
+    for (int i = tid_y; i < Br_over_bdy; i += BLOCK_DIM_Y){
+        m[i] = -INFINITY;
         l[i] = 0.f;
-        for (int j = tid_x; j < d_over_bdx; j += bdx){
+        for (int j = tid_x; j < d_over_bdx; j += BLOCK_DIM_X){
             O[i][j] = 0.f;
         }
     }
-    __syncthreads__();
+    __syncthreads();
 
     for (int t = 0; t < Tc; ++t){
         // load K, V
-        for (int i = tid_y; i < Bc; i += bdy){
-            for (int j = tid_x; j < D; j += bdx){
-                V[i][j] = V_ptr[(t * Bc + i) * d + j];
-                K[i][j] = K_ptr[(t * Bc + i) * d + j];
+        int k0 = t * Bc;
+        for (int i = tid_y; i < Bc; i += BLOCK_DIM_Y){
+            for (int j = tid_x; j < D; j += BLOCK_DIM_X){
+                V[i][j] = V_ptr[(K0 + i) * D + j];
+                K[i][j] = K_ptr[(K0 * Bc + i) * D + j];
             }
         }
         
         // calculate S with scaling
-        for (int i = tid_y; i < Br; i += bdx){
-            for (int j = tid_x; j < Bc; j += bdy){
+        for (int i = tid_y; i < Br; i += BLOCK_DIM_X){
+            for (int j = tid_x; j < Bc; j += BLOCK_DIM_Y){
                 float S_ij = 0.f;
                 for (int k = 0; k < D; ++k){
-                    S_ij += Q[i][k] * K[j][k];
+                    S_ij += __bfloat162float(Q[i][k]) * __bfloat162float(K[j][k]);
                 }
                 S[i][j] = scaling * S_ij; 
             }
         }
-        __syncthreads__();
+        __syncthreads();
         
         // update m, l and O
         for (int i = 0; i < Br_over_bdy; ++i){
+            int r = r0 + i;
+            float m_bew = m[i];
             float rmax_s = 1e-30f;
             // rowmax of S
-            for (int j = 0; j < Bc; ++j){
-                rmax_s = std::max(rmax_s, S[i][j]);
-            }
-            float m_old = m[i];
-            m[i] = max(m[i], rowmax_s);
-
+            for (int j = 0; j < Bc; ++j) m_new = std::max(m_new, S[r][j]);
+            
+            float alpha = expf(m[i] - m_new);
+            l[i] *= alpha;
+            
+            for (int k = 0; k < d_over_bdx; ++k) O[i][k] *= pre_factor;
+            
             // rowsum of p
-            float rsum_p = 0.f;
-            float P_ij = 0.f;
-            float pre_factor = expf(m_old - m[i]);
-            l[i] *= pre_factor;
-            for (int k = 0; k < d_over_bdx; ++k){
-                O[i][k] /= pre_factor;
-            }
             for (int j = 0; j < Bc; ++j){
-                P_ij = expf(S[i][j] - m[i]);
-                // update l
+                float P_ij = expf(S[r][j] - m_new);
                 l[i] += P_ij;
                 // update O
-                for (int k = 0; k < d_over_bdx; ++k){
-                    O[i][k] += P_ij * V[j][k];
-                }
+                for (int k = 0; k < d_over_bdx; ++k) O[i][k] += P_ij * __bfloat162float(V[c0][k]);
             }
+            m[i] = m_new;
         }
-
+        __syncthreads();
     }
 
     // write O and l into HBM
     for (int i = 0; i < Br_over_bdy; ++i){
-        out_l[(bid_x * H * N_q * Br + bid_y * N_q * Br + bid_z * Br + tid_y * Br_over_bdy + i)] = __float2bfloat16(m[i] + logf(l[i]));
+        int row = head * N_q + q0 + r0 + i;
+        if(tid_x == 0) out_l[row] = m[i] + logf(l[i]);
         for(int j = 0; j < d_over_bdx; ++j){
-            out[(bid_x * H * N_q * Br + bid_y * N_q * Br + bid * Br + tid_y * Br_over_bdy + i) * d + tid_x * D_over_bdx + j] = O[i][j] / l[i];
+            out[row * D + c0 + j] = __float2bfloat16(O[i][j] / l[i]);
         }
     }
 }
@@ -144,8 +147,8 @@ void launch_forward_cuda(
     const bf16* K = reinterpret_cast<const bf16*>(k.data_ptr<at::BFloat16>());
     const bf16* V = reinterpret_cast<const bf16*>(v.data_ptr<at::BFloat16>());
 
-    bf16* O = reinterpret_cast<float*>(o.data_ptr<float>());
-    bf16* LSE = reinterpret_cast<float*>(lse.data_ptr<float>());
+    bf16* O = reinterpret_cast<bf16*>(o.data_ptr<at::BFloat16>());
+    bf16* LSE = reinterpret_cast<bf*>(lse.data_ptr<at::BFloat16>());
 
     // 4. Get PyTorch's current CUDA stream.
     cudaStream_t stream = at::cuda::getCurrentCUDAStream();

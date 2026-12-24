@@ -97,7 +97,7 @@ __global__ void flash_attn_forward_kernel(
             float alpha = expf(m[i] - m_new);
             l[i] *= alpha;
             
-            for (int k = 0; k < d_over_bdx; ++k) O[i][k] *= pre_factor;
+            for (int k = 0; k < d_over_bdx; ++k) O[i][k] *= alpha;
             
             // rowsum of p
             for (int j = 0; j < Bc; ++j){

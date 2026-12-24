@@ -10,7 +10,7 @@ using bf16 = __nv_bfloat16;
 
 __global__ void flash_attn_forward_kernel(
     bf16* out,
-    bf16* out_l,
+    float* out_l,
     const bf16* Q_ptr,
     const bf16* V_ptr,
     const bf16* K_ptr,
@@ -114,7 +114,7 @@ __global__ void flash_attn_forward_kernel(
     // write O and l into HBM
     for (int i = 0; i < Br_over_bdy; ++i){
         int row = head * N_q + q0 + r0 + i;
-        if(tid_x == 0) out_l[row] = __float2bfloat16(m[i] + logf(l[i]));
+        if(tid_x == 0) out_l[row] = m[i] + logf(l[i]);
         for(int j = 0; j < d_over_bdx; ++j){
             out[row * D + c0 + j] = __float2bfloat16(O[i][j] / l[i]);
         }

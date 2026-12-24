@@ -1,6 +1,7 @@
 #include <ATen/cuda/CUDAContext.h>
 #include <cuda_bf16.h>
 #include <cmath>
+#include <cuda_runtime.h>
 #include <limits>
 #include <torch/extension.h>
 
@@ -97,9 +98,9 @@ __global__ void flash_attn_forward_kernel(
         // update m, l and O
         for (int i = 0; i < Br_over_bdy; ++i){
             int r = r0 + i;
-            float m_bew = m[i];
+            float m_new = m[i];
             // rowmax of S
-            for (int j = 0; j < Bc; ++j) m_new = std::max(m_new, S[r][j]);
+            for (int j = 0; j < Bc; ++j) m_new = fmaxf(m_new, S[r][j]);
             
             float alpha = expf(m[i] - m_new);
             l[i] *= alpha;

@@ -61,15 +61,16 @@ __global__ void flash_attn_forward_kernel(
         }
     }
 
+    __syncthreads();
+    
     // initiate l, O and m
-    for (int i = tid_y; i < Br_over_bdy; i += BLOCK_DIM_Y){
+    for (int i = 0; i < Br_over_bdy; ++i){
         m[i] = float_min;
         l[i] = 0.f;
-        for (int j = tid_x; j < d_over_bdx; j += BLOCK_DIM_X){
+        for (int j = 0; j < d_over_bdx; ++j){
             O[i][j] = 0.f;
         }
     }
-    __syncthreads();
 
     for (int t = 0; t < Tc; ++t){
         // load K, V
@@ -77,7 +78,7 @@ __global__ void flash_attn_forward_kernel(
         for (int i = tid_y; i < Bc; i += BLOCK_DIM_Y){
             for (int j = tid_x; j < D; j += BLOCK_DIM_X){
                 bool ok = k0 + i < N_kv;
-                int idx = (head * N_kv + K0 + i) * D + j;
+                int idx = (head * N_kv + k0 + i) * D + j;
                 V[i][j] = ok ? V_ptr[idx] : __float2bfloat16(0.f);
                 K[i][j] = ok ?K_ptr[idx]: __float2bfloat16(0.f);
             }
@@ -85,8 +86,8 @@ __global__ void flash_attn_forward_kernel(
         __syncthreads();
         
         // calculate S with scaling
-        for (int i = tid_y; i < Br; i += BLOCK_DIM_X){
-            for (int j = tid_x; j < Bc; j += BLOCK_DIM_Y){
+        for (int i = tid_y; i < Br; i += BLOCK_DIM_Y){
+            for (int j = tid_x; j < Bc; j += BLOCK_DIM_X){
                 float S_ij = 0.f;
                 for (int k = 0; k < D; ++k){
                     S_ij += __bfloat162float(Q[i][k]) * __bfloat162float(K[j][k]);

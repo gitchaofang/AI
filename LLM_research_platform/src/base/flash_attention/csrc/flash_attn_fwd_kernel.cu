@@ -46,7 +46,7 @@ __global__ void flash_attn_forward_kernel(
     int head = bid_x * H + bid_y;
     int q0 = bid_z * Br;
     int r0 = tid_y * Br_over_bdy;
-    int c0 = tid_x * tid_x * Bc_over_bdx;
+    int c0 = tid_x * Bc_over_bdx;
 
     // Load Q
     for (int i = tid_y; i < Br; i += bdy){

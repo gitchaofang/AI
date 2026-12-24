@@ -44,7 +44,7 @@ __global__ void flash_attn_forward_kernel(
     float O[Br_over_bdy][d_over_bdx];
 
     // offsets for loading Q
-    int head_q = bid_x * H + bid_y;
+    int head = bid_x * H + bid_y;
     int q0 = bid_z * Br;
     int r0 = tid_y * Br_over_bdy;
     int c0 = tid_x * Bc_over_bdx;

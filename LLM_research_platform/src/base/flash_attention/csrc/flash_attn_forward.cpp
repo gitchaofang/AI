@@ -20,6 +20,8 @@ std::vector<torch::Tensor> flash_attn_forward(
     TORCH_CHECK(k.is_contiguous(), "K must be contiguous");
     TORCH_CHECK(v.is_contiguous(), "V must be contiguous");
 
+    TORCH_CHECK(q.size(2) > 0 && k.size(2) > 0, "empty sequence");
+
     TORCH_CHECK(q.scalar_type() == k.scalar_type(),
                 "Q and K dtype mismatch");
     TORCH_CHECK(q.scalar_type() == v.scalar_type(),
@@ -42,7 +44,6 @@ std::vector<torch::Tensor> flash_attn_forward(
         q.scalar_type() == torch::kBFloat16,
         "Input dtypes: BF16"
     );
-
 
     const int B = q.size(0);
     const int H = q.size(1);

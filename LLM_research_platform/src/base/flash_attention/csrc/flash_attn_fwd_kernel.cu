@@ -71,7 +71,7 @@ __global__ void flash_attn_forward_kernel(
         for (int i = tid_y; i < Bc; i += BLOCK_DIM_Y){
             for (int j = tid_x; j < D; j += BLOCK_DIM_X){
                 V[i][j] = V_ptr[(K0 + i) * D + j];
-                K[i][j] = K_ptr[(K0 * Bc + i) * D + j];
+                K[i][j] = K_ptr[(K0 + i) * D + j];
             }
         }
         

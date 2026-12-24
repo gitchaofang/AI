@@ -56,7 +56,7 @@ __global__ void flash_attn_forward_kernel(
     for (int i = tid_y; i < Br; i += BLOCK_DIM_Y){
         for (int j = tid_x; j < D; j += BLOCK_DIM_X){
             Q[i][j] = q0 + i < N_q 
-            ? Q_ptr[(head * H_q + q0 + i) * D + j] : __float2bfloat16(0.f);
+            ? Q_ptr[(head * N_q + q0 + i) * D + j] : __float2bfloat16(0.f);
         }
     }
 
@@ -77,8 +77,8 @@ __global__ void flash_attn_forward_kernel(
             for (int j = tid_x; j < D; j += BLOCK_DIM_X){
                 bool ok = k0 + i < N_kv;
                 int idx = (head * H_kv + K0 + i) * D + j;
-                V[i][j] = ok ? V_ptr[(head * H_kv + K0 + i) * D + j] : __float2bfloat16(0.f);
-                K[i][j] = ok ?K_ptr[(head * H_kv + K0 + i) * D + j]: __float2bfloat16(0.f);
+                V[i][j] = ok ? V_ptr[(head * N_kv + K0 + i) * D + j] : __float2bfloat16(0.f);
+                K[i][j] = ok ?K_ptr[(head * N_kv + K0 + i) * D + j]: __float2bfloat16(0.f);
             }
         }
         

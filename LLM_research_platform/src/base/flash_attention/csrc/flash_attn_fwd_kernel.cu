@@ -29,9 +29,9 @@ __global__ void flash_attn_forward_kernel(
     int bid_x = blockIdx.x;  // B
     int bid_y = blockIdx.y;  // H  
     int bid_z = blockIdx.z;  // N
-    int Br_over_bdy = Br / BLOCK_DIM_Y;
-    int d_over_bdx = D / BLOCK_DIM_X;
-    int Bc_over_bdx = Bc / BLOCK_DIM_X;
+    constexpr int Br_over_bdy = Br / BLOCK_DIM_Y;
+    constexpr int d_over_bdx = D / BLOCK_DIM_X;
+    constexpr int Bc_over_bdx = Bc / BLOCK_DIM_X;
     
     // shared memory
     __shared__ bf16 Q[Br][D];
@@ -48,7 +48,7 @@ __global__ void flash_attn_forward_kernel(
     int head = bid_x * H + bid_y;
     int q0 = bid_z * Br;
     int r0 = tid_y * Br_over_bdy;
-    int c0 = tid_x * Bc_over_bdx;
+    int c0 = tid_x * d_over_bdx;
 
     // set a float minimum
     float float_min = -INFINITY;
@@ -77,9 +77,9 @@ __global__ void flash_attn_forward_kernel(
         for (int i = tid_y; i < Bc; i += BLOCK_DIM_Y){
             for (int j = tid_x; j < D; j += BLOCK_DIM_X){
                 bool ok = k0 + i < N_kv;
-                int idx = (head * H_kv + K0 + i) * D + j;
-                V[i][j] = ok ? V_ptr[(head * N_kv + K0 + i) * D + j] : __float2bfloat16(0.f);
-                K[i][j] = ok ?K_ptr[(head * N_kv + K0 + i) * D + j]: __float2bfloat16(0.f);
+                int idx = (head * N_kv + K0 + i) * D + j;
+                V[i][j] = ok ? V_ptr[(head * N_kv + k0 + i) * D + j] : __float2bfloat16(0.f);
+                K[i][j] = ok ?K_ptr[(head * N_kv + k0 + i) * D + j]: __float2bfloat16(0.f);
             }
         }
         
@@ -111,7 +111,7 @@ __global__ void flash_attn_forward_kernel(
                 float P_ij = expf(S[r][j] - m_new);
                 l[i] += P_ij;
                 // update O
-                for (int k = 0; k < d_over_bdx; ++k) O[i][k] += P_ij * __bfloat162float(V[j][c0+k]);
+                for (int k = 0; k < d_over_bdx; ++k) O[i][k] += P_ij * __bfloat162float(V[j][c0 + k]);
             }
             m[i] = m_new;
         }

@@ -115,7 +115,7 @@ __global__ void flash_attn_forward_kernel(
     // write O and l into HBM
     for (int i = 0; i < Br_over_bdy; ++i){
         int row = head * N_q + q0 + r0 + i;
-        if(tid_x == 0) out_l[row] = m[i] + logf(l[i]);
+        if(tid_x == 0) out_l[row] = __float2bfloat16(m[i] + logf(l[i]));
         for(int j = 0; j < d_over_bdx; ++j){
             out[row * D + c0 + j] = __float2bfloat16(O[i][j] / l[i]);
         }

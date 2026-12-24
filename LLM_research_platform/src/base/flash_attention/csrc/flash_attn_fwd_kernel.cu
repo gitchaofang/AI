@@ -91,7 +91,6 @@ __global__ void flash_attn_forward_kernel(
         for (int i = 0; i < Br_over_bdy; ++i){
             int r = r0 + i;
             float m_bew = m[i];
-            float rmax_s = 1e-30f;
             // rowmax of S
             for (int j = 0; j < Bc; ++j) m_new = std::max(m_new, S[r][j]);
             

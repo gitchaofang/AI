@@ -18,6 +18,7 @@ __global__ void flash_attn_forward_kernel(
     int B,
     int H,
     int N_q,
+    int N_kv,
     int Tc
 ){
     // x is row indesx, y is column index.
@@ -25,8 +26,8 @@ __global__ void flash_attn_forward_kernel(
     int tid_x = threadIdx.x;
     int tid_y = threadIdx.y;
     int bid_x = blockIdx.x;  // B
-    int bid_y = blockIdx.y;   // H  
-    int bid_z = blockIdx.z;    // N
+    int bid_y = blockIdx.y;  // H  
+    int bid_z = blockIdx.z;  // N
     int Br_over_bdy = Br / BLOCK_DIM_Y;
     int d_over_bdx = D / BLOCK_DIM_X;
     int Bc_over_bdx = Bc / BLOCK_DIM_X;
@@ -42,22 +43,26 @@ __global__ void flash_attn_forward_kernel(
     float l[Br_over_bdy];
     float O[Br_over_bdy][d_over_bdx];
 
-    // offsets for loading 
-    int head = bid_x * H + bid_y;
+    // offsets for loading Q
+    int head_q = bid_x * H + bid_y;
     int q0 = bid_z * Br;
     int r0 = tid_y * Br_over_bdy;
     int c0 = tid_x * Bc_over_bdx;
 
+    // set a float minimum
+    float float_min = -INFINITY;
+
     // Load Q
     for (int i = tid_y; i < Br; i += BLOCK_DIM_Y){
         for (int j = tid_x; j < D; j += BLOCK_DIM_X){
-            Q[i][j] = Q_ptr[(head * H_q + q0 + i) * D + j];
+            Q[i][j] = q0 + i < N_q 
+            ? Q_ptr[(head * H_q + q0 + i) * D + j] : __float2bfloat16(0.f);
         }
     }
 
     // initiate l, O and m
     for (int i = tid_y; i < Br_over_bdy; i += BLOCK_DIM_Y){
-        m[i] = -INFINITY;
+        m[i] = float_min;
         l[i] = 0.f;
         for (int j = tid_x; j < d_over_bdx; j += BLOCK_DIM_X){
             O[i][j] = 0.f;
@@ -70,8 +75,10 @@ __global__ void flash_attn_forward_kernel(
         int k0 = t * Bc;
         for (int i = tid_y; i < Bc; i += BLOCK_DIM_Y){
             for (int j = tid_x; j < D; j += BLOCK_DIM_X){
-                V[i][j] = V_ptr[(K0 + i) * D + j];
-                K[i][j] = K_ptr[(K0 + i) * D + j];
+                bool ok = k0 + i < N_kv;
+                int idx = (head * H_kv + K0 + i) * D + j;
+                V[i][j] = ok ? V_ptr[(head * H_kv + K0 + i) * D + j] : __float2bfloat16(0.f);
+                K[i][j] = ok ?K_ptr[(head * H_kv + K0 + i) * D + j]: __float2bfloat16(0.f);
             }
         }
         
@@ -82,7 +89,7 @@ __global__ void flash_attn_forward_kernel(
                 for (int k = 0; k < D; ++k){
                     S_ij += __bfloat162float(Q[i][k]) * __bfloat162float(K[j][k]);
                 }
-                S[i][j] = scaling * S_ij; 
+                S[i][j] = k0 + j < N_kv ? scaling * S_ij : float_min; 
             }
         }
         __syncthreads();
@@ -96,7 +103,6 @@ __global__ void flash_attn_forward_kernel(
             
             float alpha = expf(m[i] - m_new);
             l[i] *= alpha;
-            
             for (int k = 0; k < d_over_bdx; ++k) O[i][k] *= alpha;
             
             // rowsum of p
@@ -104,7 +110,7 @@ __global__ void flash_attn_forward_kernel(
                 float P_ij = expf(S[r][j] - m_new);
                 l[i] += P_ij;
                 // update O
-                for (int k = 0; k < d_over_bdx; ++k) O[i][k] += P_ij * __bfloat162float(V[c0][k]);
+                for (int k = 0; k < d_over_bdx; ++k) O[i][k] += P_ij * __bfloat162float(V[j][c0+k]);
             }
             m[i] = m_new;
         }
@@ -113,6 +119,7 @@ __global__ void flash_attn_forward_kernel(
 
     // write O and l into HBM
     for (int i = 0; i < Br_over_bdy; ++i){
+        if(q0 + r0 + i >= N_q) break;
         int row = head * N_q + q0 + r0 + i;
         if(tid_x == 0) out_l[row] = m[i] + logf(l[i]);
         for(int j = 0; j < d_over_bdx; ++j){
@@ -147,7 +154,7 @@ void launch_forward_cuda(
     const bf16* V = reinterpret_cast<const bf16*>(v.data_ptr<at::BFloat16>());
 
     bf16* O = reinterpret_cast<bf16*>(o.data_ptr<at::BFloat16>());
-    bf16* LSE = reinterpret_cast<bf*>(lse.data_ptr<at::BFloat16>());
+    float* LSE = lse.data_ptr<float>();
 
     // 4. Get PyTorch's current CUDA stream.
     cudaStream_t stream = at::cuda::getCurrentCUDAStream();
@@ -155,7 +162,7 @@ void launch_forward_cuda(
     float scaling = 1.0f / sqrtf(static_cast<float>(D));
     // 5. Launch CUDA kernel.
     flash_attn_forward_kernel<<<grid, block, 0, stream>>>(
-        O, LSE, Q, V, K, scaling, B, H, N_q, Tc);
+        O, LSE, Q, V, K, scaling, B, H, N_q, N_kv, Tc);
 
     // 6. Check launch errors.
     C10_CUDA_KERNEL_LAUNCH_CHECK();

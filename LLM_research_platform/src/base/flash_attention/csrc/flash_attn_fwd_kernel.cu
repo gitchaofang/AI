@@ -49,8 +49,8 @@ __global__ void flash_attn_forward_kernel(
     int c0 = tid_x * Bc_over_bdx;
 
     // Load Q
-    for (int i = tid_y; i < Br; i += bdy){
-        for (int j = tid_x; j < D; j += bdx){
+    for (int i = tid_y; i < Br; i += BLOCK_DIM_Y){
+        for (int j = tid_x; j < D; j += BLOCK_DIM_X){
             Q[i][j] = Q_ptr[(head * H_q + q0 + i) * D + j];
         }
     }

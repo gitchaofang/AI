@@ -222,8 +222,8 @@ wandb.login()
 wandb.init(
     project="my-image-text-multimodal",
     entity="fangchao118-personal",
-    #id="33b4zjvh",
-    #resume="must",
+    id="jvk43jp4",
+    resume="must",
     config={
         "d_model": config_vit["model"]["d_model"],
         "n_layers": config_vit["model"]["n_layers"],
@@ -424,6 +424,9 @@ if config_vit["training"]["extended"]:
     #min_lr_ratio = min_lr_ratio * 0.1
 
 print(f"total {epochs} epochs")
+# check if bf16 is enabled
+if config_vit["training"]["bf16"]:
+    print(f"trining with bf16 \n")
 last_valid_batch = None
 for epoch in range(start_epoch, epochs):
     model.train()
@@ -477,7 +480,6 @@ for epoch in range(start_epoch, epochs):
         )
 
         if config_vit["training"]["bf16"]:
-            print(f"trining with bf16 \n")
             with torch.autocast(
                 device_type="cuda",
                 dtype=torch.bfloat16,

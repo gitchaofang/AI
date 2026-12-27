@@ -222,7 +222,7 @@ wandb.login()
 wandb.init(
     project="my-image-text-multimodal",
     entity="fangchao118-personal",
-    #id="jvk43jp4",
+    #id="pm9x8esz",
     #resume="must",
     config={
         "d_model": config_vit["model"]["d_model"],
@@ -426,7 +426,7 @@ if config_vit["training"]["extended"]:
 print(f"total {epochs} epochs")
 # check if bf16 is enabled
 if config_vit["training"]["bf16"]:
-    print(f"trining with bf16 \n")
+    print(f"training with bf16 \n")
 last_valid_batch = None
 for epoch in range(start_epoch, epochs):
     model.train()

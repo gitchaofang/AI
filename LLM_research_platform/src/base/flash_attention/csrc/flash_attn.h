@@ -3,8 +3,8 @@
 #include <torch/extension.h>
 #include <vector>
 
-inline constexpr int D = 128;
-inline constexpr int Br = 32;
+inline constexpr int D = 384;
+inline constexpr int Br = 16;
 inline constexpr int Bc = 32;
 inline constexpr int BLOCK_DIM_X = 32;
 inline constexpr int BLOCK_DIM_Y = 16;

@@ -33,17 +33,19 @@ __global__ void flash_attn_forward_kernel(
     constexpr int d_over_bdx = D / BLOCK_DIM_X;
     constexpr int Bc_over_bdx = Bc / BLOCK_DIM_X;
     
+    extern __shared__ char smem[];
+
     // shared memory
-    __shared__ bf16 Q[Br][D];
-    __shared__ bf16 V[Bc][D];
-    __shared__ bf16 K[Bc][D];
-    __shared__ float S[Br][Bc];
+    bf16* Q = reinterpret_cast<bf16*>(smem); //bf16 Q[Br][D];
+    bf16* V = Q + Br * D; // bf16 V[Bc][D];
+    bf16* K = V + Bc * D; // bf16 K[Bc][D];
+    float* S = reinterpret_cast<float*>(K + Bc * D); // float S[Br][Bc];
 
     // register
     float m[Br_over_bdy];
     float l[Br_over_bdy];
     float O[Br_over_bdy][d_over_bdx];
-
+    
     // offsets for loading Q
     int head = bid_x * H + bid_y;
     int q0 = bid_z * Br;

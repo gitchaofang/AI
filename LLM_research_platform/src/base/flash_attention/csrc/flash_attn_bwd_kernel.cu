@@ -18,6 +18,8 @@ __global__ void flash_attn_backward_kernel(
   float* dQ_ptr,
   float* dK_ptr,
   float* dV_ptr,
+  int N_q,
+  int N_kv,
   int Tr
 ){
     // x is column index, y is column index
@@ -47,13 +49,15 @@ __global__ void flash_attn_backward_kernel(
     float dV[Bc_over_bdx][d_over_bdy];
 
     //offsets for loading K,V
-    int head = bid_x * H
+    int head = bid_x * H + bid_z;
+    int q0 = bid_z * Bc;
+    int 
 
     // load K and V to shared memory
-    for (int i = tid_x; i < Bc; i += bdx){
-      for (int j = tid_y; j < d; tid_y += bdy){
-        K[i][j] = K_ptr[(bid * Bc + i) * d + j];
-        V[i][j] = V_ptr[(bid * Bc + i) * d + j];
+    for (int i = tid_x; i < Bc; i += BLOCK_DIM_X){
+      for (int j = tid_y; j < d; tid_y += BLOCK_DIM_Y){
+        K[i][j] = K_ptr[(head * N_kv + q0 + i) * D + j];
+        V[i][j] = V_ptr[(head * N_kv * q0 + i) * D + j];
       }
     }
     

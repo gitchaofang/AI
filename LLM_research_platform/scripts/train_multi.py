@@ -222,7 +222,7 @@ wandb.login()
 wandb.init(
     project="my-image-text-multimodal",
     entity="fangchao118-personal",
-    #id="pm9x8esz",
+    #id="yp4n525j",
     #resume="must",
     config={
         "d_model": config_vit["model"]["d_model"],

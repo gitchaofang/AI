@@ -69,7 +69,7 @@ __global__ void flash_attn_backward_kernel(
       L[i] = L_ptr[(head * N_q + i) * D + i];
       float Di = 0.0f;
       for (int j = tid_x; j < D; j += BLOCK_DIM_X){
-        dO[i][j] = dO_ptr[(head * N_q + q0_y + i) * D + j];
+        dO[i][j] = static_cast<float>(dO_ptr[(head * N_q + q0_y + i) * D + j]);
         Di += dO[i][j] * O[(head * N_q + q0_y + i) * D + j];
       }
       // use atomicAdd because the summation is done in difference SMs
@@ -189,15 +189,15 @@ void launch_backward_cuda(
 
     int Tr = (Nr + Br - 1) / Br;
 
-    const bf16 *Q = reinterpret_cast<const b16*>(q.data_ptr<at::BFloat16>());
-    const bf16 *K = reinterpret_cast<const b16*>(k.data_ptr<at::BFloat16>());
-    const bf16 *V = reinterpret_cast<const b16*>(v.data_ptr<at::BFloat16>());
-    const bf16 *O = reinterpret_cast<const b16*>(o.data_ptr<at::BFloat16>());
-    const bf16 *lse = reinterpret_cast<const b16*>(lse.data_ptr<at::BFloat16>());
-    const bf16 *dO = reinterpret_cast<const b16*>(grad_o.data_ptr<at::BFloat16>());
-    const bf16 *dQ = reinterpret_cast<const b16*>(grad_q.data_ptr<at::BFloat16>());
-    const bf16 *dK = reinterpret_cast<const b16*>(grad_q.data_ptr<at::BFloat16>());
-    const bf16 *dV = reinterpret_cast<const b16*>(grad_v.data_ptr<at::BFloat16>());
+    const bf16 *Q = reinterpret_cast<const bf16*>(q.data_ptr<at::BFloat16>());
+    const bf16 *K = reinterpret_cast<const bf16*>(k.data_ptr<at::BFloat16>());
+    const bf16 *V = reinterpret_cast<const bf16*>(v.data_ptr<at::BFloat16>());
+    const bf16 *O = reinterpret_cast<const bf16*>(o.data_ptr<at::BFloat16>());
+    const float *lse = lse.data_ptr<float>();
+    const float *dO = reinterpret_cast<const bf16*>(grad_o.data_ptr<at::BFloat16>();
+    const float *dQ = grad_q.data_ptr<float>();
+    const float *dK = grad_q.data_ptr<float>();
+    const float *dV = grad_v.data_ptr<float>();
 
     flash_attn_backward_kernel<scalar_t>
         <<<grid, block, 0, stream>>>(

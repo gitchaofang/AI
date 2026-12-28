@@ -69,7 +69,7 @@ __global__ void flash_attn_backward_kernel(
       L[i] = L_ptr[(head * N_q + i) * D + i];
       float Di = 0.0f;
       for (int j = tid_x; j < D; j += BLOCK_DIM_X){
-        dO[i][j] = static_cast<float>(dO_ptr[(head * N_q + q0_y + i) * D + j]);
+        dO[i][j] = __bfloat162float(dO_ptr[(head * N_q + q0_y + i) * D + j]);
         Di += dO[i][j] * O[(head * N_q + q0_y + i) * D + j];
       }
       // use atomicAdd because the summation is done in difference SMs

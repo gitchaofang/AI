@@ -18,7 +18,7 @@ tokenizer:
 
 model:
   d_model: 384
-  n_layers: 8
+  n_layers: 12
   n_heads: 6
   mlp_ratio: 4.0
   rope: True
@@ -38,7 +38,7 @@ training:
   min_lr_ratio: 0.05
   accumulation_steps: 25
   max_grad_norm: 1.0
-  bf16: True
+  bf16: 
   layers_to_checkpointed: 0
   training_file: "training.txt"
   validation_file: "validation.txt"

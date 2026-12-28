@@ -330,6 +330,8 @@ gpt = GPT(
     cls_enabled=config_gpt["model"]["cls"],
     sdpa=config_gpt["model"]["sdpa"],
 ).to(device)
+print(f"Vit has {len(ViT.blocks)} layers.")
+print(f"GPT has {len(GPT.blocks)} layers/")
 
 #model = torch.compile( MultimodalGPT(vit = vit, gpt = gpt))
 model =  MultimodalGPT(vit = vit, gpt = gpt).to(device)

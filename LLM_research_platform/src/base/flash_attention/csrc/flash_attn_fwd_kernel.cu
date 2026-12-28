@@ -36,10 +36,10 @@ __global__ void flash_attn_forward_kernel(
     extern __shared__ char smem[];
 
     // shared memory
-    bf16* Q = reinterpret_cast<bf16*>(smem); //bf16 Q[Br][D];
-    bf16* V = Q + Br * D; // bf16 V[Bc][D];
-    bf16* K = V + Bc * D; // bf16 K[Bc][D];
-    float* S = reinterpret_cast<float*>(K + Bc * D); // float S[Br][Bc];
+    bf16* Q = reinterpret_cast<bf16*>(smem); //bf16 Q[Br][D]: Q[i][j] => Q[i * D + j];
+    bf16* V = Q + Br * D; // bf16 V[Bc][D]: V[i][j] => V[i * D + j];
+    bf16* K = V + Bc * D; // bf16 K[Bc][D]: K[i][j] => K[i * D + j]
+    float* S = reinterpret_cast<float*>(K + Bc * D); // float S[Br][Bc]: S[i][j] => S[i * Bc + j] 
 
     // register
     float m[Br_over_bdy];

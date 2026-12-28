@@ -46,6 +46,9 @@ __global__ void flash_attn_backward_kernel(
     float dK[Bc_over_bdx][d_over_bdy]; 
     float dV[Bc_over_bdx][d_over_bdy];
 
+    //offsets for loading K,V
+    int head = bid_x * H
+
     // load K and V to shared memory
     for (int i = tid_x; i < Bc; i += bdx){
       for (int j = tid_y; j < d; tid_y += bdy){

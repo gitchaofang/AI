@@ -1,13 +1,14 @@
-#include <cuda_bf16.h>
-#include <math>
-#include <torch/extension.h>
 #include <ATen/cuda/CUDAContext.h>
-#include <c10/cuda/CUDAException.h>
+#include <cuda_bf16.h>
+#include <cmath>
+#include <cuda_runtime.h>
+#include <limits>
+#include <torch/extension.h>
 #include"flash_attn.h"
 
 using bf16 = __nv_bfloat16;
 
-extern "C" __global__ void flash_attn_backward_kernel(
+__global__ void flash_attn_backward_kernel(
   const bf16 *Q_ptr,
   const bf16 *K_ptr,
   const bf16 *V_ptr,
@@ -23,13 +24,14 @@ extern "C" __global__ void flash_attn_backward_kernel(
     // initiate shared memory and register:
     int tid_x = threadIdx.x;
     int tid_y = threadIdx.y;
-    int bdx = blockDim.x;
-    int bdy = blockDim.y;
-    int bid = blockIdx.x;
-    int Br_over_bdy = Br / bdy;
-    int Bc_over_bdx = Bc / bdx;
-    int d_over_bdy = d / bdy;
-    int d_over_bdx = d / bdx; 
+    int bid_x = blockIdx.x;  // B
+    int bid_y = blockIdx.y;  // H
+    int bid_z = blockIdx.z;  // N
+
+    constexpr int Br_over_bdy = Br / BLOCK_DIM_Y;
+    constexpr int Bc_over_bdx = Bc / BLOCK_DIM_X;
+    constexpr int d_over_bdy = D / BLOCK_DIM_Y;
+    constexpr int d_over_bdx = D / BLOCK_DID_X; 
 
     // shared memory
     __shared__ bf16  Q[Br][d];

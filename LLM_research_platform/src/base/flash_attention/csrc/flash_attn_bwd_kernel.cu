@@ -97,8 +97,8 @@ __global__ void flash_attn_backward_kernel(
       __syncthreads__();
 
       // calculate P
-      for (int j = tid_x; j < Bc; ++BLOCK_DIM_Y){
-        for (int i = tid_y; i < Br: ++BLOCK_DIM_X){
+      for (int j = tid_x; j < Bc; ++BLOCK_DIM_X){
+        for (int i = tid_y; i < Br: ++BLOCK_DIM_Y){
           float S_ij = 0.0f;
           for (int l = 0; l < D; ++l):
             S_ij += Q[i][l] * K[j][l];
@@ -112,7 +112,7 @@ __global__ void flash_attn_backward_kernel(
 	      for (int j = 0; j < d_over_y; ++j){	
           float P_dO = 0.0f; 
           for (int k = 0; k < Br; ++k){
-	          P_dO += P[k][c0 + i]* dO[k][r0+ j];
+	          P_dO += P[k][c0 + i]* dO[k][r0 + j];
           }
           dV[i][j] += P_dO;
         }
@@ -137,10 +137,10 @@ __global__ void flash_attn_backward_kernel(
         for (int j = 0; j < d_over_x; ++j){
           float dS_K = 0.0f; 
           for (int k = 0; k < Bc: ++k){
-            dS_k += dS[tid_y * Br_over_y + i][k] * K[k][c0 + j];
+            dS_k += dS[r0 + i][k] * K[k][c0 + j];
           }
           // write into HBM atomically  
-          accomicAdd(dQ_ptr + (head * N_kv + t * Br + r0 + i) * D + c0 + j, dS_k); 
+          accomicAdd(dQ_ptr + (head * N_q + t * Br + r0 + i) * D + c0 + j, dS_k); 
         }
       }
       
@@ -177,21 +177,17 @@ void launch_backward_cuda(
     torch::Tensor& dV,
     int B,
     int H,
-    int Nr,
-    int Nc
+    int N_q,
+    int N_kv
 ) {
     cudaStream_t stream =
         at::cuda::getCurrentCUDAStream();   
 
-    dim3 grid(
-        (N + Bc - 1) / Bc,
-        H,
-        B
-    );
+    dim3 grid(B, H, (N_kv + Bc - 1) / Bc);
+    
+    dim3 block(BLOCK_DIM_X, BLOCK_DIM_Y);
 
-    dim3 block(32,16);
-
-    int Tr = Nr / Br;
+    int Tr = (Nr + Br - 1) / Br;
 
     const bf16 *Q = reinterpret_cast<const b16*>(q.data_ptr<at::BFloat16>());
     const bf16 *K = reinterpret_cast<const b16*>(k.data_ptr<at::BFloat16>());
@@ -208,7 +204,7 @@ void launch_backward_cuda(
             Q, K, V,
             O, dO, lse,
             dQ, dK, dV,
-            Tr
+            N_kv, Tr
         );
 
     C10_CUDA_KERNEL_LAUNCH_CHECK();

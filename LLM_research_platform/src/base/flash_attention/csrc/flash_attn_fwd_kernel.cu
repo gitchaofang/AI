@@ -58,7 +58,7 @@ __global__ void flash_attn_forward_kernel(
     // Load Q
     for (int i = tid_y; i < Br; i += BLOCK_DIM_Y){
         for (int j = tid_x; j < D; j += BLOCK_DIM_X){
-            Q[i][j] = q0 + i < N_q 
+            Q[i * D + j] = q0 + i < N_q 
             ? Q_ptr[(head * N_q + q0 + i) * D + j] : __float2bfloat16(0.f);
         }
     }
@@ -81,8 +81,8 @@ __global__ void flash_attn_forward_kernel(
             for (int j = tid_x; j < D; j += BLOCK_DIM_X){
                 bool ok = k0 + i < N_kv;
                 int idx = (head * N_kv + k0 + i) * D + j;
-                V[i][j] = ok ? V_ptr[idx] : __float2bfloat16(0.f);
-                K[i][j] = ok ?K_ptr[idx]: __float2bfloat16(0.f);
+                V[i * D + j] = ok ? V_ptr[idx] : __float2bfloat16(0.f);
+                K[i * D + j] = ok ? K_ptr[idx]: __float2bfloat16(0.f);
             }
         }
         __syncthreads();
@@ -92,9 +92,9 @@ __global__ void flash_attn_forward_kernel(
             for (int j = tid_x; j < Bc; j += BLOCK_DIM_X){
                 float S_ij = 0.f;
                 for (int k = 0; k < D; ++k){
-                    S_ij += __bfloat162float(Q[i][k]) * __bfloat162float(K[j][k]);
+                    S_ij += __bfloat162float(Q[i * D + k]) * __bfloat162float(K[j * D + k]);
                 }
-                S[i][j] = k0 + j < N_kv ? scaling * S_ij : float_min; 
+                S[i * Bc + j] = k0 + j < N_kv ? scaling * S_ij : float_min; 
             }
         }
         __syncthreads();
@@ -104,7 +104,7 @@ __global__ void flash_attn_forward_kernel(
             int r = r0 + i;
             float m_new = m[i];
             // rowmax of S
-            for (int j = 0; j < Bc; ++j) m_new = fmaxf(m_new, S[r][j]);
+            for (int j = 0; j < Bc; ++j) m_new = fmaxf(m_new, S[r * Bc + j]);
             
             float alpha = expf(m[i] - m_new);
             l[i] *= alpha;
@@ -112,10 +112,10 @@ __global__ void flash_attn_forward_kernel(
             
             // rowsum of p
             for (int j = 0; j < Bc; ++j){
-                float P_ij = expf(S[r][j] - m_new);
+                float P_ij = expf(S[r * D + j] - m_new);
                 l[i] += P_ij;
                 // update O
-                for (int k = 0; k < d_over_bdx; ++k) O[i][k] += P_ij * __bfloat162float(V[j][c0 + k]);
+                for (int k = 0; k < d_over_bdx; ++k) O[i][k] += P_ij * __bfloat162float(V[j * D + c0 + k]);
             }
             m[i] = m_new;
         }
@@ -166,6 +166,12 @@ void launch_forward_cuda(
 
     float scaling = 1.0f / sqrtf(static_cast<float>(D));
     // 5. Launch CUDA kernel.
+    constexpr size_t shard_mem_bytes =
+        Br * D * sizeof(bf16)
+        + Bc * D * sizeof(bf16)
+        + Bc * D * sizeof(bf16)
+        + Br * Bc * sizeof(float);
+    
     flash_attn_forward_kernel<<<grid, block, 0, stream>>>(
         O, LSE, Q, V, K, scaling, B, H, N_q, N_kv, Tc);
 

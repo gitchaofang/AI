@@ -46,7 +46,7 @@ void launch_backward_cuda(
     const torch::Tensor& v,
     const torch::Tensor& o,
     const torch::Tensor& lse,
-    torch::Tensor& dO,
+    const torch::Tensor& dO,
     torch::Tensor& dQ,                  
     torch::Tensor& dK,
     torch::Tensor& dV,

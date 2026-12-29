@@ -58,9 +58,9 @@ __global__ void flash_attn_backward_kernel(
 
     // load K and V to shared memory
     for (int i = tid_x; i < Bc; i += BLOCK_DIM_X){
-      for (int j = tid_y; j < d; tid_y += BLOCK_DIM_Y){
-        K[i][j] = K_ptr[(head * N_kv + q0_x + i) * D + j];
-        V[i][j] = V_ptr[(head * N_kv * q0_x + i) * D + j];
+      for (int j = tid_y; j < D; tid_y += BLOCK_DIM_Y){
+        K[i * D + j] = K_ptr[(head * N_kv + q0_x + i) * D + j];
+        V[i * D + j] = V_ptr[(head * N_kv * q0_x + i) * D + j];
       }
     }
     
@@ -70,8 +70,8 @@ __global__ void flash_attn_backward_kernel(
       L[i] = L_ptr[(head * N_q + i) * D + i];
       float Di = 0.0f;
       for (int j = tid_x; j < D; j += BLOCK_DIM_X){
-        dO[i][j] = __bfloat162float(dO_ptr[(head * N_q + q0_y + i) * D + j]);
-        Di += dO[i][j] * O[(head * N_q + q0_y + i) * D + j];
+        dO[i * D + j] = __bfloat162float(dO_ptr[(head * N_q + q0_y + i) * D + j]);
+        Di += dO[i * D + j] * O[(head * N_q + q0_y + i) * D + j];
       }
       // use atomicAdd because the summation is done in difference SMs
       atomicAdd(D + i, Di);
@@ -92,17 +92,17 @@ __global__ void flash_attn_backward_kernel(
       // load Q to shared memroy
       for (int i = tid_y; i < Br; i += BLOCK_DIM_Y){
   	    for(int j = tid_x; j < D; j += BLOCK_DIM_X){
- 	        Q[i][j] = Q_ptr[(head * N_q + t * Br + i) * D + j];
+ 	        Q[i * D + j] = Q_ptr[(head * N_q + t * Br + i) * D + j];
         }
       }
       __syncthreads__();
 
       // calculate P
-      for (int j = tid_x; j < Bc; ++BLOCK_DIM_X){
-        for (int i = tid_y; i < Br: ++BLOCK_DIM_Y){
+      for (int j = tid_x; j < Bc; j += BLOCK_DIM_X){
+        for (int i = tid_y; i < Br: i += BLOCK_DIM_Y){
           float S_ij = 0.0f;
           for (int l = 0; l < D; ++l):
-            S_ij += Q[i][l] * K[j][l];
+            S_ij += Q[i * D + l] * K[j * D + l];
           }
           P[i][j] = expf(S_ij - L[i]);
       } 
@@ -113,7 +113,7 @@ __global__ void flash_attn_backward_kernel(
 	      for (int j = 0; j < d_over_y; ++j){	
           float P_dO = 0.0f; 
           for (int k = 0; k < Br; ++k){
-	          P_dO += P[k][c0 + i]* dO[k][r0 + j];
+	          P_dO += P[k * Bc + c0 + i]* dO[k * D + r0 + j];
           }
           dV[i][j] += P_dO;
         }
@@ -126,9 +126,9 @@ __global__ void flash_attn_backward_kernel(
         for (int j = tid_x; j < Bc; j += BLOCK_DIM_X){
 	        float dO_V = 0.0f;
 	        for (int k = 0; k < D; ++k){
-            dO_V += dO[i][k] * V[j][k]; 
+            dO_V += dO[i * D + k] * V[j * D + k]; 
           }  
-          dS[i][j] = P[i][j] * (dO_V - D[i]);
+          dS[i][j] = P[i * Bc + j] * (dO_V - D[i]);
         }
       } 
       __syncthreads__();
@@ -138,7 +138,7 @@ __global__ void flash_attn_backward_kernel(
         for (int j = 0; j < d_over_x; ++j){
           float dS_K = 0.0f; 
           for (int k = 0; k < Bc: ++k){
-            dS_k += dS[r0 + i][k] * K[k][c0 + j];
+            dS_k += dS[(r0 + i) * bC + k] * K[k * D + c0 + j];
           }
           // write into HBM atomically  
           accomicAdd(dQ_ptr + (head * N_q + t * Br + r0 + i) * D + c0 + j, dS_k); 
@@ -150,7 +150,7 @@ __global__ void flash_attn_backward_kernel(
         for(int j = 0; j < d_over_y; ++j){
           float dS_K = 0.0f;
           for (int k = 0; k < Br; ++k){
-            dS_K += dS[k][c0 + i] * Q[k][r0 + j];
+            dS_K += dS[k * D + c0 + i] * Q[k * D + r0 + j];
           }
           dK[i][j] += dS_K; 
         }

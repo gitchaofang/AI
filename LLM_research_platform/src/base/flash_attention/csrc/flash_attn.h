@@ -21,9 +21,9 @@ std::vector<torch::Tensor> flash_attn_backward(
     const torch::Tensor& q,
     const torch::Tensor& k,
     const torch::Tensor& v,
-    torch::Tensor out,
-    torch::Tensor lse,
-    torch::Tensor grad_out
+    const torch::Tensor& out,
+    const torch::Tensor& lse,
+    const torch::Tensor& grad_out
 );
 
 // Forward CUDA launcher
@@ -46,13 +46,12 @@ void launch_backward_cuda(
     const torch::Tensor& v,
     const torch::Tensor& o,
     const torch::Tensor& lse,
-    torch::Tensor dO,
-    torch::Tensor dQ,                  
-    torch::Tensor dK,
-    torch::Tensor dV,
+    torch::Tensor& dO,
+    torch::Tensor& dQ,                  
+    torch::Tensor& dK,
+    torch::Tensor& dV,
     int B,
     int H,
     int Nr,
     int Nc
 );
-

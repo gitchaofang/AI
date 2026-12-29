@@ -112,7 +112,7 @@ __global__ void flash_attn_forward_kernel(
             
             // rowsum of p
             for (int j = 0; j < Bc; ++j){
-                float P_ij = expf(S[r * D + j] - m_new);
+                float P_ij = expf(S[r * Bc + j] - m_new);
                 l[i] += P_ij;
                 // update O
                 for (int k = 0; k < d_over_bdx; ++k) O[i][k] += P_ij * __bfloat162float(V[j * D + c0 + k]);
@@ -172,7 +172,7 @@ void launch_forward_cuda(
         + Bc * D * sizeof(bf16)
         + Br * Bc * sizeof(float);
     
-    flash_attn_forward_kernel<<<grid, block, 0, stream>>>(
+    flash_attn_forward_kernel<<<grid, block, shared_mem_bytes, stream>>>(
         O, LSE, Q, V, K, scaling, B, H, N_q, N_kv, Tc);
 
     // 6. Check launch errors.

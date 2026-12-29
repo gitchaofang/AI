@@ -166,7 +166,7 @@ void launch_forward_cuda(
 
     float scaling = 1.0f / sqrtf(static_cast<float>(D));
     // 5. Launch CUDA kernel.
-    constexpr size_t shard_mem_bytes =
+    constexpr size_t shared_mem_bytes =
         Br * D * sizeof(bf16)
         + Bc * D * sizeof(bf16)
         + Bc * D * sizeof(bf16)

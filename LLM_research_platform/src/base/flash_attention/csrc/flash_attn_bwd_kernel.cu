@@ -158,19 +158,19 @@ __global__ void flash_attn_backward_kernel(
         for (int j = 0; j < d_over_bdy; ++j){
           float dS_Q = 0.0f;
           for (int k = 0; k < Br; ++k){
-            dS_Q += dS[k * Bc + c0 + i] * __bfloat162float(Q[k * D + r0 + j]);  // FIX: stride Bc
+            dS_Q += dS[k * Bc + c0 + i] * __bfloat162float(Q[k * D + r0 + j]); 
           }
           dK[i][j] += dS_Q;
         }
       }
-      __syncthreads();  // FIX: finish before the next t overwrites Q, dO, P
+      __syncthreads();  // finish before the next t overwrites Q, dO, P
     }
 
     // Write dK and dV into HBM
     for (int i = 0; i < Bc_over_bdx; ++i){
       if (q0_x + c0 + i >= N_kv) break;
       for (int j = 0; j < d_over_bdy; ++j){
-        int idx = (head * N_kv + q0_x + c0 + i) * D + r0 + j;  // FIX: + c0
+        int idx = (head * N_kv + q0_x + c0 + i) * D + r0 + j; 
         dV_ptr[idx] = dV[i][j];
         dK_ptr[idx] = scaling * dK[i][j];
       }

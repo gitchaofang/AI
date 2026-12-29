@@ -36,13 +36,14 @@ __global__ void flash_attn_backward_kernel(
     constexpr int d_over_bdx = D / BLOCK_DID_X; 
 
     // shared memory
-    __shared__ bf16  Q[Br][d];
-    __shared__ bf16  V[Bc][d];
-    __shared__ bf16  K[Bc][d];
-    __shared__ float dO[Br][d]; 
-    __shared__ float  L[Br];
-    __shared__ float  D[Br];
-    __shared__ float  P[Br][Bc]; // share with dS
+    extern __shared__ char smem[];
+    bf16* Q = reinterpret_cast<bf16*>(smem);  //bf16  Q[Br][D];
+    bf16* V = Q + Br * D; // bf16  V[Bc][D];
+    bf16* K = V + Bc * D; // bf16  K[Bc][D];
+    float* dO = reinterpret_cast<float*>(K + Bc * D)//float dO[Br][D]; 
+    float* L = dO + Br * D; // float L[Br]
+    float* D  = L + Br; // float  D[Br];
+    float* P = D + Br; // float  P[Br][Bc]; // share with dS
 
     // register
     float dK[Bc_over_bdx][d_over_bdy]; 

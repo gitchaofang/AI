@@ -37,13 +37,13 @@ __global__ void flash_attn_backward_kernel(
 
     // shared memory
     extern __shared__ char smem[];
-    bf16* Q = reinterpret_cast<bf16*>(smem);  //bf16  Q[Br][D];
-    bf16* V = Q + Br * D; // bf16  V[Bc][D];
-    bf16* K = V + Bc * D; // bf16  K[Bc][D];
-    float* dO = reinterpret_cast<float*>(K + Bc * D)//float dO[Br][D]; 
-    float* L = dO + Br * D; // float L[Br]
+    bf16* Q = reinterpret_cast<bf16*>(smem);  //bf16  Q[Br][D]: Q[i][j] => Q[i * D + j]
+    bf16* V = Q + Br * D; // bf16  V[Bc][D]: V[i][j] => V[i * D + j];
+    bf16* K = V + Bc * D; // bf16  K[Bc][D]: K => K[i * D + j];
+    float* dO = reinterpret_cast<float*>(K + Bc * D)//float dO[Br][D]: => dO[i][j] => dO[i * D + j]; 
+    float* L = dO + Br * D; // float L[Br];
     float* D  = L + Br; // float  D[Br];
-    float* P = D + Br; // float  P[Br][Bc]; // share with dS
+    float* P = D + Br; //share with dS float  P[Br][Bc]: P[i][j]: => P[i * Bc + j]  
 
     // register
     float dK[Bc_over_bdx][d_over_bdy]; 

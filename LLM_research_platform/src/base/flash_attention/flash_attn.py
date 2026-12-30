@@ -1,18 +1,7 @@
 from pathlib import Path
 
-import torch
-from torch.utils.cpp_extension import load
-
-_CSRC = Path(__file__).parent / "csrc"
-
-my_flash_attn_cpp = load(
-    name="my_flash_attn_cpp",
-    sources=[str(_CSRC / f) for f in (
-        "bindings.cpp",
-        "flash_attn_forward.cpp", "flash_attn_fwd_kernel.cu",
-        "flash_attn_backward.cpp", "flash_attn_bwd_kernel.cu",
-    )],
-)
+import torch   # must be imported before the extension
+import my_flash_attn_cpp
 
 
 class FlashAttentionFunction(torch.autograd.Function):

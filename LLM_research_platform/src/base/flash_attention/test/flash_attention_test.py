@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+import time
 
 import torch
 import torch.nn.functional as F
@@ -49,6 +50,36 @@ def test_flash_attention():
     assert not failed, f"Failed cases: {failed}"
 
 
+def time_ms(fn, warmup=5, repeats=20):
+    for _ in range(warmup):
+        fn()
+    torch.cuda.synchronize()
+    start = time.perf_counter()
+    for _ in range(repeats):
+        fn()
+    torch.cuda.synchronize()  # wait for the GPU to finish
+    return (time.perf_counter() - start) * 1000 / repeats
+
+
+def benchmark(batch=8, heads=6):
+    def make(n):
+        return torch.randn(batch, heads, n, D, device="cuda", dtype=torch.bfloat16)
+
+    print(f"\n{'N':>5} {'fwd mine':>10} {'fwd torch':>10} {'bwd mine':>10} {'bwd torch':>10}  (ms)")
+    for n in (128, 512, 1024, 2048):
+        q, k, v = (make(n).requires_grad_() for _ in range(3))
+        dO = make(n)
+        fwd, bwd = [], []
+        # both get the same BF16 inputs
+        for attention in (flash_attention, F.scaled_dot_product_attention):
+            fwd.append(time_ms(lambda: attention(q, k, v)))
+            out = attention(q, k, v)
+            bwd.append(time_ms(
+                lambda: torch.autograd.grad(out, (q, k, v), dO, retain_graph=True)))
+        print(f"{n:>5} {fwd[0]:>10.3f} {fwd[1]:>10.3f} {bwd[0]:>10.3f} {bwd[1]:>10.3f}")
+
+
 if __name__ == "__main__":
     test_flash_attention()
+    benchmark()
 

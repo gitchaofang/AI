@@ -1,5 +1,5 @@
 #include "flash_attn.h"
-#include <ATen/cuda/CUDAGuard.h>
+#include <c10/cuda/CUDAGuard.h> 
 
 std::vector<torch::Tensor> flash_attn_backward(
     const torch::Tensor& q,

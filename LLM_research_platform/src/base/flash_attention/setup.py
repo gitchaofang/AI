@@ -14,9 +14,9 @@ setup(
             sources=[
                 "csrc/bindings.cpp",
                 "csrc/flash_attn_forward.cpp",
-                "csrc/flash_attn_fwd_kernel.cu",   # was flash_attn_forward_kernel.cu
+                "csrc/flash_attn_fwd_kernel.cu", 
                 "csrc/flash_attn_backward.cpp",
-                "csrc/flash_attn_bwd_kernel.cu",   # was flash_attn_backward_kernel.cu
+                "csrc/flash_attn_bwd_kernel.cu",  
             ],
 
             extra_compile_args={

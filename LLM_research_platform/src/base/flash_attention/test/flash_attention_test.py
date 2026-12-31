@@ -14,18 +14,15 @@ from flash_attn import flash_attention
 B, H, D = 2, 4, 64
 TOLERANCE = 0.02
 
-def attention(self, q, k, v): #combined_mask: [B,H,T_q,T_kv]
+def attention(q, k, v): #combined_mask: [B,H,T_q,T_kv]
       B, _, T_q, _ = q.shape
       scores = q @ k.transpose(-1, -2) #[B,H,T_q,T_kv]
-      scores = scores / math.sqrt(self.head_dim)
+      scores = scores / math.sqrt(D)
 
       attention = torch.softmax(scores, dim=-1)
-      # dropout on attention
-      attention = self.atten_dropout(attention)
-
       out = attention @ v #[B,H,T_q,head_dim]
 
-      out = out.transpose(1, 2).contiguous().view(B, T_q, self.d_model)
+      out = out.transpose(1, 2).contiguous().view(B, T_q, D)
       return out
 
 def rand(n):
@@ -40,7 +37,7 @@ def run_case(n_q, n_kv):
     out = flash_attention(q, k, v)
     #with sdpa_kernel(SDPBackend.MATH):
     #  out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
-    out_ref = attention(ref_q, ref_k,ref_v)  
+    out_ref = attention(ref_q, ref_k,r ef_v)  
     dO = rand(n_q)
     out.backward(dO)
     out_ref.backward(dO.float())

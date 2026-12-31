@@ -14,16 +14,9 @@ from flash_attn import flash_attention
 B, H, D = 2, 4, 64
 TOLERANCE = 0.02
 
-def attention(q, k, v): #combined_mask: [B,H,T_q,T_kv]
-      B, _, T_q, _ = q.shape
-      scores = q @ k.transpose(-1, -2) #[B,H,T_q,T_kv]
-      scores = scores / math.sqrt(D)
-
-      attention = torch.softmax(scores, dim=-1)
-      out = attention @ v #[B,H,T_q,head_dim]
-
-      out = out.transpose(1, 2).contiguous().view(B, T_q, D)
-      return out
+def reference_attention(q, k, v):   # [B, H, T, D]
+    scores = q @ k.transpose(-1, -2) / math.sqrt(D)
+    return torch.softmax(scores, dim=-1) @ v
 
 def rand(n):
     return torch.randn(B, H, n, D, device="cuda", dtype=torch.bfloat16)

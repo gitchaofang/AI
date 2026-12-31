@@ -26,7 +26,6 @@ def attention(self, q, k, v): #combined_mask: [B,H,T_q,T_kv]
       out = attention @ v #[B,H,T_q,head_dim]
 
       out = out.transpose(1, 2).contiguous().view(B, T_q, self.d_model)
-      out = self.out_proj(out)
       return out
 
 def rand(n):
@@ -39,9 +38,9 @@ def run_case(n_q, n_kv):
     ref_q, ref_k, ref_v = (x.detach().float().requires_grad_() for x in (q, k, v))
 
     out = flash_attention(q, k, v)
-    with sdpa_kernel(SDPBackend.MATH):
-      out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
-    # out_ref = attention(ref_q, ref_k,ref_v)  
+    #with sdpa_kernel(SDPBackend.MATH):
+    #  out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
+    out_ref = attention(ref_q, ref_k,ref_v)  
     dO = rand(n_q)
     out.backward(dO)
     out_ref.backward(dO.float())

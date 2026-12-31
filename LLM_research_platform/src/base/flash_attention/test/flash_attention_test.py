@@ -46,7 +46,7 @@ def run_case(n_q, n_kv):
 def test_flash_attention():
     torch.manual_seed(0)
     failed = []
-    for n_q, n_kv in [(1, 1), (16, 32), (17, 33), (37, 75), (128, 128), (256, 256),(1024,1024)]:
+    for n_q, n_kv in [(1, 1), (16, 32), (17, 33), (37, 75), (128, 128), (256, 256),(1024,1024), (2048,2048)]:
         errors = run_case(n_q, n_kv)
         ok = all(e < TOLERANCE for e in errors.values())  # NaN also fails
         report = "  ".join(f"{name}={e:.5f}" for name, e in errors.items())

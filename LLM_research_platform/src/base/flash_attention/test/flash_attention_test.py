@@ -14,46 +14,12 @@ from flash_attn import flash_attention
 B, H, D = 2, 4, 64
 TOLERANCE = 0.02
 
-#def reference_attention(q, k, v):
-#    scores = q @ k.transpose(-1, -2) / math.sqrt(q.shape[-1])
-#    probs = torch.softmax(scores, dim=-1)
-
-#    return probs @ v
-
-def naive_matmul(A, B):
-    # A: [B, H, M, K]
-    # B: [B, H, K, N]
-    batch, heads, M, K = A.shape
-    N = B.shape[-1]
-
-    C = torch.zeros(
-        batch, heads, M, N,
-        device=A.device,
-        dtype=torch.float32
-    )
-
-    A = A.float()
-    B = B.float()
-
-    for i in range(M):
-        for j in range(N):
-            for k in range(K):
-                C[:, :, i, j] += A[:, :, i, k] * B[:, :, k, j]
-
-    return C
-
-
 def reference_attention(q, k, v):
-    D = q.shape[-1]
-
-    scores = naive_matmul(q, k.transpose(-1, -2))
-    scores = scores / math.sqrt(D)
-
+    scores = q @ k.transpose(-1, -2) / math.sqrt(q.shape[-1])
     probs = torch.softmax(scores, dim=-1)
 
-    out = naive_matmul(probs, v)
+    return probs @ v
 
-    return out
 def rand(n):
     return torch.randn(B, H, n, D, device="cuda", dtype=torch.bfloat16)
 
@@ -64,9 +30,7 @@ def run_case(n_q, n_kv):
     ref_q, ref_k, ref_v = (x.detach().float().requires_grad_() for x in (q, k, v))
 
     out = flash_attention(q, k, v)
-    #with sdpa_kernel(SDPBackend.MATH):
-    #  out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
-    out_ref = reference_attention(ref_q, ref_k, ref_v)  
+    out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
     dO = rand(n_q)
     out.backward(dO)
     out_ref.backward(dO.float())
@@ -82,7 +46,7 @@ def run_case(n_q, n_kv):
 def test_flash_attention():
     torch.manual_seed(0)
     failed = []
-    for n_q, n_kv in [(1, 1), (16, 32), (17, 33), (37, 75), (128, 128)]:
+    for n_q, n_kv in [(1, 1), (16, 32), (17, 33), (37, 75), (128, 128), (256, 256),(1024,1024)]:
         errors = run_case(n_q, n_kv)
         ok = all(e < TOLERANCE for e in errors.values())  # NaN also fails
         report = "  ".join(f"{name}={e:.5f}" for name, e in errors.items())

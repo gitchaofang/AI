@@ -14,17 +14,46 @@ from flash_attn import flash_attention
 B, H, D = 2, 4, 64
 TOLERANCE = 0.02
 
-torch.backends.cuda.matmul.allow_tf32 = False
-def reference_attention(q, k, v):
-    q = q.float()
-    k = k.float()
-    v = v.float()
+#def reference_attention(q, k, v):
+#    scores = q @ k.transpose(-1, -2) / math.sqrt(q.shape[-1])
+#    probs = torch.softmax(scores, dim=-1)
 
-    scores = q @ k.transpose(-1, -2) / math.sqrt(q.shape[-1])
+#    return probs @ v
+
+def naive_matmul(A, B):
+    # A: [B, H, M, K]
+    # B: [B, H, K, N]
+    batch, heads, M, K = A.shape
+    N = B.shape[-1]
+
+    C = torch.zeros(
+        batch, heads, M, N,
+        device=A.device,
+        dtype=torch.float32
+    )
+
+    A = A.float()
+    B = B.float()
+
+    for i in range(M):
+        for j in range(N):
+            for k in range(K):
+                C[:, :, i, j] += A[:, :, i, k] * B[:, :, k, j]
+
+    return C
+
+
+def reference_attention(q, k, v):
+    D = q.shape[-1]
+
+    scores = naive_matmul(q, k.transpose(-1, -2))
+    scores = scores / math.sqrt(D)
+
     probs = torch.softmax(scores, dim=-1)
 
-    return probs @ v
+    out = naive_matmul(probs, v)
 
+    return out
 def rand(n):
     return torch.randn(B, H, n, D, device="cuda", dtype=torch.bfloat16)
 

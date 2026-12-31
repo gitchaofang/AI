@@ -39,7 +39,7 @@ def run_case(n_q, n_kv):
     ref_q, ref_k, ref_v = (x.detach().float().requires_grad_() for x in (q, k, v))
 
     out = flash_attention(q, k, v)
-    with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION, SDPBackend.MATH]):
+    with sdpa_kernel(SDPBackend.MATH):
       out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
     # out_ref = attention(ref_q, ref_k,ref_v)  
     dO = rand(n_q)

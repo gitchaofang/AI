@@ -14,9 +14,16 @@ from flash_attn import flash_attention
 B, H, D = 2, 4, 64
 TOLERANCE = 0.02
 
-def reference_attention(q, k, v):   # [B, H, T, D]
-    scores = q @ k.transpose(-1, -2) / math.sqrt(D)
-    return torch.softmax(scores, dim=-1) @ v
+torch.backends.cuda.matmul.allow_tf32 = False
+def reference_attention(q, k, v):
+    q = q.float()
+    k = k.float()
+    v = v.float()
+
+    scores = q @ k.transpose(-1, -2) / math.sqrt(q.shape[-1])
+    probs = torch.softmax(scores, dim=-1)
+
+    return probs @ v
 
 def rand(n):
     return torch.randn(B, H, n, D, device="cuda", dtype=torch.bfloat16)

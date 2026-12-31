@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 import time
+import math
 
 import torch
 import torch.nn.functional as F
@@ -12,6 +13,20 @@ from flash_attn import flash_attention
 B, H, D = 2, 4, 64
 TOLERANCE = 0.02
 
+def attention(self, q, k, v): #combined_mask: [B,H,T_q,T_kv]
+      B, _, T_q, _ = q.shape
+      scores = q @ k.transpose(-1, -2) #[B,H,T_q,T_kv]
+      scores = scores / math.sqrt(self.head_dim)
+
+      attention = torch.softmax(scores, dim=-1)
+      # dropout on attention
+      attention = self.atten_dropout(attention)
+
+      out = attention @ v #[B,H,T_q,head_dim]
+
+      out = out.transpose(1, 2).contiguous().view(B, T_q, self.d_model)
+      out = self.out_proj(out)
+      return out
 
 def rand(n):
     return torch.randn(B, H, n, D, device="cuda", dtype=torch.bfloat16)
@@ -23,8 +38,8 @@ def run_case(n_q, n_kv):
     ref_q, ref_k, ref_v = (x.detach().float().requires_grad_() for x in (q, k, v))
 
     out = flash_attention(q, k, v)
-    out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
-
+   # out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
+    out_ref = attention(ref_q, ref_k,ref_v)  
     dO = rand(n_q)
     out.backward(dO)
     out_ref.backward(dO.float())

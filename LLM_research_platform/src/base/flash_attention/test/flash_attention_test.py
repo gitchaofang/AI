@@ -27,8 +27,7 @@ def run_case(n_q, n_kv):
     # FP32 reference using the same input values
     ref_q, ref_k, ref_v = (x.detach().float().requires_grad_() for x in (q, k, v))
 
-    #out = flash_attention(q, k, v)
-    out = reference_attention(q,k,v);
+    out = flash_attention(q, k, v)
     #with sdpa_kernel(SDPBackend.MATH):
     #  out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
     out_ref = reference_attention(ref_q, ref_k, ref_v)  

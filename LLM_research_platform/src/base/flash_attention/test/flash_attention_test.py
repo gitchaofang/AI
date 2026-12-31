@@ -5,6 +5,7 @@ import math
 
 import torch
 import torch.nn.functional as F
+from torch.nn.attention import SDPBackend, sdpa_kernel
 
 # flash_attn.py is one folder up
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -38,8 +39,9 @@ def run_case(n_q, n_kv):
     ref_q, ref_k, ref_v = (x.detach().float().requires_grad_() for x in (q, k, v))
 
     out = flash_attention(q, k, v)
-   # out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
-    out_ref = attention(ref_q, ref_k,ref_v)  
+    with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION, SDPBackend.MATH]):
+      out_ref = F.scaled_dot_product_attention(ref_q, ref_k, ref_v)
+    # out_ref = attention(ref_q, ref_k,ref_v)  
     dO = rand(n_q)
     out.backward(dO)
     out_ref.backward(dO.float())
